@@ -14,6 +14,6 @@ crate-type = ["cdylib"]
 [dependencies]
 pipesql-core = { path = "../pipesql-core" }
 pipesql-exec = { path = "../pipesql-exec" }
-pyo3 = { version = "0.23", features = ["extension-module"] }
+pyo3 = { version = "0.23", features = ["extension-module", "abi3-py39"] }
 serde_json = "1"
 tokio = { version = "1", features = ["rt-multi-thread"] }

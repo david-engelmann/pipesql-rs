@@ -1,5 +1,11 @@
 # pipesql-rs
 
+[![CI](https://github.com/david-engelmann/pipesql-rs/actions/workflows/ci.yml/badge.svg)](https://github.com/david-engelmann/pipesql-rs/actions/workflows/ci.yml)
+[![crates.io](https://img.shields.io/crates/v/pipesql-cli.svg)](https://crates.io/crates/pipesql-cli)
+[![PyPI](https://img.shields.io/pypi/v/pipesql-rs.svg)](https://pypi.org/project/pipesql-rs/)
+[![docs.rs](https://docs.rs/pipesql-core/badge.svg)](https://docs.rs/pipesql-core)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 `pipesql-rs` is a native Rust compiler, dialect validator, deterministic formatter, Apache DataFusion local query runner, CLI, and Python (`PyO3`) library for Databricks SQL and GoogleSQL Pipe Syntax (`|>`). Built for data engineers and platform teams adopting pipe SQL, it catches syntax and Databricks dialect incompatibilities locally in CI or pre-commit hooks, lowers pipe queries to standard SQL (`datafusion`, `duckdb`, or `ansi`), and executes queries locally against Parquet, CSV, JSON, and Delta Lake tables—proven **122/122** compatible against live scrubbed Databricks SQL Warehouse fixtures.
 
 > Not affiliated with or endorsed by Databricks.

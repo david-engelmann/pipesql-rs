@@ -21,15 +21,19 @@ Pipe SQL Source
 ## Install
 
 ```bash
-# Install the `pipesql` CLI from source (Rust >= 1.95)
+# Install the `pipesql` CLI from crates.io (Rust >= 1.95)
+cargo install pipesql-cli
+
+# Or install Python bindings from PyPI (Linux x86_64 & macOS arm64/x86_64 CPython 3.12 wheels)
+pip install pipesql-rs
+
+# Or download prebuilt CLI archives from GitHub Releases:
+# https://github.com/david-engelmann/pipesql-rs/releases/tag/v0.1.0
+
+# Or build from source inside a cloned repository
 cargo install --path crates/pipesql-cli
-
-# Or run directly inside a cloned repository
 cargo run -p pipesql-cli -- --help
-
-# Build and install Python bindings in your active virtualenv
-pip install maturin
-maturin develop --manifest-path crates/pipesql-py/Cargo.toml
+pip install maturin && maturin develop --manifest-path crates/pipesql-py/Cargo.toml
 ```
 
 > **macOS note:** If Homebrew `rustc` is earlier on your `PATH` than rustup, prepend `export PATH="$HOME/.cargo/bin:$PATH"`.

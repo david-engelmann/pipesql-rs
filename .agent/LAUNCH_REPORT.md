@@ -114,16 +114,19 @@
 
 ## 7. Release Automation & Things Only David Can Do
 
-### Browser UI Setup Status
-- **GitHub (`david-engelmann/pipesql-rs` Environments):** Configured — both `pypi` and `crates-io` deployment environments are created under repository Settings -> Environments.
-- **PyPI (`pipesql-rs` Pending Trusted Publisher):** Configured — registered under `https://pypi.org/manage/account/publishing/` with GitHub owner `david-engelmann`, repository `pipesql-rs`, workflow `release.yml`, and environment `pypi`. Tagging `v0.1.0` will publish `pipesql-rs` to PyPI automatically via OIDC with zero stored tokens.
-- **crates.io (`pipesql-core`, `pipesql-exec`, `pipesql-cli`):** Verified signed in as `david-engelmann`, all three crate names currently return 404 (available), and confirmed via `https://crates.io/settings/profile` and `https://crates.io/docs/trusted-publishing` that crates.io requires each crate's initial `0.1.0` version to be published with an API token before per-crate OIDC Trusted Publishing can be attached in Settings -> Trusted Publishing.
+### Browser UI, CI/CD & Live Release Status
+- **GitHub (`david-engelmann/pipesql-rs`):**
+  - Repository deployment environments `pypi` and `crates-io` created under Settings -> Environments.
+  - **`CI #6` (`72da9a3`, Run `49195709865`):** **ALL 7/7 jobs PASSED** across `ubuntu-latest` and `macos-latest` (`MSRV 1.95.0`, `cargo-deny`, `Differential Conformance & Secret Leak Check`, `Build, Lint, Test & Docs` ubuntu/macos, `Python Wheel & Pytest` ubuntu/macos).
+  - **`Release #4` (`v0.1.0`, Run `49195711674`):** All 6 CLI/wheel build jobs **PASSED**; `Publish GitHub Release` **PASSED** (`11` release assets live at `https://github.com/david-engelmann/pipesql-rs/releases/tag/v0.1.0`); `Publish to PyPI (Trusted Publishing)` **PASSED** (`pipesql-rs 0.1.0` live at `https://pypi.org/project/pipesql-rs/` with `With provenance` Linux + macOS wheels); `Authenticate with crates.io via OIDC` verified passing (`1s`).
+- **PyPI (`https://pypi.org/project/pipesql-rs/`):** **LIVE at `0.1.0`** via OIDC Trusted Publishing (`david-engelmann/pipesql-rs`, `release.yml`, `pypi`).
+- **crates.io (`pipesql-core`, `pipesql-exec`, `pipesql-cli`):**
+  - All three crates published and **LIVE at `0.1.0`**:
+    - `https://crates.io/crates/pipesql-core`
+    - `https://crates.io/crates/pipesql-exec`
+    - `https://crates.io/crates/pipesql-cli`
+  - OIDC Trusted Publishing (`david-engelmann/pipesql-rs`, `release.yml`, `crates-io`) configured and verified on **all three crates** so future `v*` tags publish tokenlessly to GitHub Releases, PyPI, and crates.io.
 
-### Git & Live CI/Release Status
-- **GitHub `main`:** Pushed commit fixing `JOIN + SELECT + PIVOT` DataFusion lowering fusion (caught by Ubuntu CI `proptest` and verified with `PROPTEST_CASES=512`), running on SHA-256 repo with `actions/checkout@v6` and Python `3.12`.
-- **CI Status:** `MSRV (1.95.0)` **PASS**, `Supply Chain & License Audit (cargo-deny)` **PASS**, `Differential Conformance & Secret Leak Check` **PASS**, `Python Wheel & Pytest (ubuntu-latest)` **PASS**; latest `CI #5` triggered to verify all jobs including `proptests`.
-- **Release Tag (`v0.1.0`, Run `#3`, `49191586097`):** `Build CLI (x86_64-unknown-linux-gnu)` **PASS** (`16m 11s`) and `Build Python Wheels (ubuntu-latest / x86_64)` **PASS** (`13m 51s`); macOS builds finishing to auto-publish GitHub Release and `pipesql-rs 0.1.0` to PyPI via OIDC Trusted Publishing.
-
-### Action Items for David
-1. Confirm the **DECISION** above (`databricks` vs `googlesql` default dialect).
-2. For the initial `0.1.0` crates.io registration (and subsequent OIDC Trusted Publishing): either run `cargo publish -p pipesql-core && sleep 25 && cargo publish -p pipesql-exec && sleep 25 && cargo publish -p pipesql-cli` locally once with a temporary crates.io `publish-new` token (or set `CARGO_REGISTRY_TOKEN` temporarily on GitHub's `crates-io` environment and re-run the `Publish to crates.io` job in `v0.1.0`), then ask the agent to attach OIDC Trusted Publishing (`david-engelmann` / `pipesql-rs` / `release.yml` / `crates-io`) on all three crates and revoke the bootstrap token. After that, all future `v*` tags publish tokenlessly via OIDC for both PyPI and crates.io.
+### Remaining Manual Item for David
+1. Confirm the **DECISION** above (`databricks` vs `googlesql` default dialect) for future releases.
+2. (Optional) You may revoke any legacy publish API token in `~/.cargo/credentials.toml` whenever convenient — future `v*` tags now use OIDC Trusted Publishing across both PyPI and crates.io.

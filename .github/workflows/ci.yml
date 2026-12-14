@@ -60,8 +60,6 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - uses: EmbarkStudios/cargo-deny-action@v2
-        with:
-          arguments: check
 
   python:
     name: Python Wheel & Pytest (${{ matrix.os }})

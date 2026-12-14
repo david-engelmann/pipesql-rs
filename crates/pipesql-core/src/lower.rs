@@ -1,18 +1,29 @@
 //! Multi-dialect SQL lowering (`ansi`, `datafusion`, `duckdb`).
 
 use crate::ast::{
-    Dialect, ExprPart, ExprTokenKind, FromClause, Ident, InlineJoin, JoinCondition, JoinKind,
-    NullsOrder, OrderByItem, PipeOp, PivotValue, Query, QueryBase, SampleUnit, SelectItem,
-    SetOpKind, SetQuantifier, SortDirection, SqlExpr, TableSource,
+    Dialect, ExprPart, ExprToken, ExprTokenKind, FromClause, Ident, IdentKind, InlineJoin,
+    JoinCondition, JoinKind, NullsOrder, OrderByItem, PipeOp, PivotValue, Query, QueryBase,
+    SampleUnit, SelectItem, SetOpKind, SetQuantifier, SortDirection, Span, SqlExpr, TableSource,
 };
 use crate::error::CompileError;
 use crate::fmt::needs_space;
 use crate::CompileOptions;
+use std::collections::BTreeMap;
 
 /// Lower a parsed [`Query`] AST into standard SQL for the requested dialect.
 pub fn lower_query(query: &Query, opts: &CompileOptions) -> Result<String, CompileError> {
+    let schemas = BTreeMap::new();
+    lower_query_with_schemas(query, opts, &schemas)
+}
+
+/// Lower a parsed [`Query`] AST into standard SQL using known table column schemas.
+pub fn lower_query_with_schemas(
+    query: &Query,
+    opts: &CompileOptions,
+    schemas: &BTreeMap<String, Vec<String>>,
+) -> Result<String, CompileError> {
     let mut counter = 0usize;
-    let mut sql = lower_query_with_counter(query, opts, &mut counter)?;
+    let mut sql = lower_query_with_counter(query, opts, &mut counter, schemas)?;
     if query.trailing_semicolon {
         sql.push(';');
     }
@@ -23,9 +34,11 @@ fn lower_query_with_counter(
     query: &Query,
     opts: &CompileOptions,
     counter: &mut usize,
+    schemas: &BTreeMap<String, Vec<String>>,
 ) -> Result<String, CompileError> {
     let dialect = opts.dialect;
     let mut ctes: Vec<(String, String)> = Vec::new();
+    let mut local_schemas = schemas.clone();
 
     for user_cte in &query.ctes {
         let mut cte_name = user_cte.name.render(dialect);
@@ -34,8 +47,12 @@ fn lower_query_with_counter(
             cte_name.push('(');
             cte_name.push_str(&cols.join(", "));
             cte_name.push(')');
+            local_schemas.insert(
+                user_cte.name.unquoted_name().to_ascii_lowercase(),
+                user_cte.columns.iter().map(|c| c.unquoted_name()).collect(),
+            );
         }
-        let body = lower_query_with_counter(&user_cte.query, opts, counter)?;
+        let body = lower_query_with_counter(&user_cte.query, opts, counter, &local_schemas)?;
         ctes.push((cte_name, body));
     }
 
@@ -43,13 +60,18 @@ fn lower_query_with_counter(
     if query.stages.is_empty() {
         let select_sql = match &query.base {
             QueryBase::From(from) => {
-                format!("SELECT * FROM {}", lower_from_clause(from, opts, counter)?)
+                format!(
+                    "SELECT * FROM {}",
+                    lower_from_clause(from, opts, counter, &local_schemas)?
+                )
             }
-            QueryBase::Select(expr) | QueryBase::Values(expr) => lower_expr(expr, opts, counter)?,
+            QueryBase::Select(expr) | QueryBase::Values(expr) => {
+                lower_expr(expr, opts, counter, &local_schemas)?
+            }
             QueryBase::Subquery {
                 query: sub, alias, ..
             } => {
-                let inner = lower_query_with_counter(sub, opts, counter)?;
+                let inner = lower_query_with_counter(sub, opts, counter, &local_schemas)?;
                 if let Some(a) = alias {
                     format!("SELECT * FROM ({inner}) AS {}", a.render(dialect))
                 } else {
@@ -65,7 +87,7 @@ fn lower_query_with_counter(
         ));
     }
 
-    let (base_sql, mut current_alias) = match &query.base {
+    let (base_sql, mut current_alias, mut current_columns) = match &query.base {
         QueryBase::From(from) => {
             let alias = if let Some(a) = &from.alias {
                 Some(a.render(dialect))
@@ -77,18 +99,29 @@ fn lower_query_with_counter(
             } else {
                 None
             };
-            let sql = format!("SELECT * FROM {}", lower_from_clause(from, opts, counter)?);
-            (sql, alias)
+            let cols = if from.joins.is_empty() {
+                match &from.source {
+                    TableSource::Table { parts, .. } => lookup_table_schema(parts, &local_schemas),
+                    _ => None,
+                }
+            } else {
+                None
+            };
+            let sql = format!(
+                "SELECT * FROM {}",
+                lower_from_clause(from, opts, counter, &local_schemas)?
+            );
+            (sql, alias, cols)
         }
         QueryBase::Select(expr) | QueryBase::Values(expr) => {
-            (lower_expr(expr, opts, counter)?, None)
+            (lower_expr(expr, opts, counter, &local_schemas)?, None, None)
         }
         QueryBase::Subquery {
             query: sub, alias, ..
         } => {
-            let inner = lower_query_with_counter(sub, opts, counter)?;
+            let inner = lower_query_with_counter(sub, opts, counter, &local_schemas)?;
             let a = alias.as_ref().map(|id| id.render(dialect));
-            (inner, a)
+            (inner, a, None)
         }
     };
 
@@ -126,6 +159,7 @@ fn lower_query_with_counter(
                             condition.as_ref(),
                             opts,
                             counter,
+                            &local_schemas,
                         )?);
                         i += 1;
                     } else {
@@ -136,7 +170,10 @@ fn lower_query_with_counter(
                 let mut where_preds = Vec::new();
                 while i < stages.len() {
                     if let PipeOp::Where { predicate } = &stages[i].op {
-                        where_preds.push(format!("({})", lower_expr(predicate, opts, counter)?));
+                        where_preds.push(format!(
+                            "({})",
+                            lower_expr(predicate, opts, counter, &local_schemas)?
+                        ));
                         i += 1;
                     } else {
                         break;
@@ -149,6 +186,7 @@ fn lower_query_with_counter(
                     Some(where_preds.join(" AND "))
                 };
 
+                let mut fused_cols = None;
                 let sql = if i < stages.len() {
                     match &stages[i].op {
                         // Preserve `SELECT` as its own stage when followed by `PIVOT` in DataFusion
@@ -162,7 +200,12 @@ fn lower_query_with_counter(
                                 )) =>
                         {
                             i += 1;
-                            let proj_sql = lower_select_items(items, opts, counter)?;
+                            fused_cols = items
+                                .iter()
+                                .map(select_item_output_ident)
+                                .collect::<Option<Vec<_>>>();
+                            let proj_sql =
+                                lower_select_items(items, opts, counter, &local_schemas)?;
                             let kw = if *distinct {
                                 "SELECT DISTINCT"
                             } else {
@@ -176,6 +219,11 @@ fn lower_query_with_counter(
                         }
                         PipeOp::Aggregate { items, group_by } => {
                             i += 1;
+                            fused_cols = group_by
+                                .iter()
+                                .chain(items.iter())
+                                .map(select_item_output_ident)
+                                .collect::<Option<Vec<_>>>();
                             lower_aggregate_sql(
                                 items,
                                 group_by,
@@ -183,6 +231,7 @@ fn lower_query_with_counter(
                                 where_clause.as_deref(),
                                 opts,
                                 counter,
+                                &local_schemas,
                             )?
                         }
                         _ => {
@@ -200,6 +249,7 @@ fn lower_query_with_counter(
                 };
 
                 current_alias = None;
+                current_columns = fused_cols;
                 if i == stages.len() {
                     final_select = Some(sql);
                 } else {
@@ -209,7 +259,7 @@ fn lower_query_with_counter(
                 }
             }
             PipeOp::OrderBy { items } => {
-                let order_sql = lower_order_by_items(items, opts, counter)?;
+                let order_sql = lower_order_by_items(items, opts, counter, &local_schemas)?;
                 let mut sql = format!(
                     "SELECT * FROM {} ORDER BY {order_sql}",
                     from_ref(&current_cte, current_alias.as_deref())
@@ -218,11 +268,11 @@ fn lower_query_with_counter(
                     if let PipeOp::Limit { count, offset } = &stages[i + 1].op {
                         if let Some(c) = count {
                             sql.push_str(" LIMIT ");
-                            sql.push_str(&lower_expr(c, opts, counter)?);
+                            sql.push_str(&lower_expr(c, opts, counter, &local_schemas)?);
                         }
                         if let Some(off) = offset {
                             sql.push_str(" OFFSET ");
-                            sql.push_str(&lower_expr(off, opts, counter)?);
+                            sql.push_str(&lower_expr(off, opts, counter, &local_schemas)?);
                         }
                         i += 1;
                     }
@@ -252,8 +302,10 @@ fn lower_query_with_counter(
                             &from_ref(&current_cte, current_alias.as_deref()),
                             opts,
                             counter,
+                            &local_schemas,
                         )?;
                         current_alias = None;
+                        current_columns = None;
                         i += 2;
                         if i == stages.len() {
                             final_select = Some(sql);
@@ -271,8 +323,10 @@ fn lower_query_with_counter(
                     current_alias.as_deref(),
                     opts,
                     counter,
+                    &local_schemas,
                 )?;
                 current_alias = next_alias;
+                current_columns = update_columns_after_stage(current_columns, &stage.op);
                 i += 1;
                 if i == stages.len() {
                     final_select = Some(sql);
@@ -282,6 +336,38 @@ fn lower_query_with_counter(
                     current_cte = next_cte;
                 }
             }
+            PipeOp::Pivot {
+                aggregates,
+                for_column,
+                values,
+            } if dialect == Dialect::DataFusion => {
+                if let Some(cols) = current_columns.take() {
+                    let synth_items = select_items_from_cols(&cols);
+                    let sql = lower_select_pivot_datafusion(
+                        &synth_items,
+                        aggregates,
+                        for_column,
+                        values,
+                        &from_ref(&current_cte, current_alias.as_deref()),
+                        opts,
+                        counter,
+                        &local_schemas,
+                    )?;
+                    current_alias = None;
+                    i += 1;
+                    if i == stages.len() {
+                        final_select = Some(sql);
+                    } else {
+                        let next_cte = next_cte_name(counter);
+                        ctes.push((next_cte.clone(), sql));
+                        current_cte = next_cte;
+                    }
+                } else {
+                    return Err(CompileError::lowering(
+                        "PIVOT lowering in DataFusion requires a known input schema (register tables or add a preceding `|> SELECT <group_cols>, <pivot_col>, <val_col>` stage)",
+                    ));
+                }
+            }
             _ => {
                 let (sql, next_alias) = lower_single_stage(
                     &stage.op,
@@ -289,8 +375,10 @@ fn lower_query_with_counter(
                     current_alias.as_deref(),
                     opts,
                     counter,
+                    &local_schemas,
                 )?;
                 current_alias = next_alias;
+                current_columns = update_columns_after_stage(current_columns, &stage.op);
                 i += 1;
                 if i == stages.len() {
                     final_select = Some(sql);
@@ -324,6 +412,7 @@ fn lower_single_stage(
     prev_alias: Option<&str>,
     opts: &CompileOptions,
     counter: &mut usize,
+    schemas: &BTreeMap<String, Vec<String>>,
 ) -> Result<(String, Option<String>), CompileError> {
     let dialect = opts.dialect;
     let from = from_ref(prev_cte, prev_alias);
@@ -331,11 +420,11 @@ fn lower_single_stage(
 
     match op {
         PipeOp::Where { predicate } => {
-            let pred = lower_expr(predicate, opts, counter)?;
+            let pred = lower_expr(predicate, opts, counter, schemas)?;
             Ok((format!("SELECT * FROM {from} WHERE {pred}"), keep_alias))
         }
         PipeOp::Select { distinct, items } => {
-            let proj = lower_select_items(items, opts, counter)?;
+            let proj = lower_select_items(items, opts, counter, schemas)?;
             let kw = if *distinct {
                 "SELECT DISTINCT"
             } else {
@@ -344,7 +433,7 @@ fn lower_single_stage(
             Ok((format!("{kw} {proj} FROM {from}"), None))
         }
         PipeOp::Extend { items } => {
-            let proj = lower_select_items(items, opts, counter)?;
+            let proj = lower_select_items(items, opts, counter, schemas)?;
             Ok((format!("SELECT *, {proj} FROM {from}"), keep_alias))
         }
         PipeOp::Set { assignments } => {
@@ -352,7 +441,7 @@ fn lower_single_stage(
                 Dialect::DataFusion | Dialect::DuckDb => {
                     let mut parts = Vec::with_capacity(assignments.len());
                     for a in assignments {
-                        let val = lower_expr(&a.value, opts, counter)?;
+                        let val = lower_expr(&a.value, opts, counter, schemas)?;
                         let col = a.column.render(dialect);
                         parts.push(format!("{val} AS {col}"));
                     }
@@ -365,7 +454,7 @@ fn lower_single_stage(
                         .collect();
                     let mut exprs = Vec::with_capacity(assignments.len());
                     for a in assignments {
-                        let val = lower_expr(&a.value, opts, counter)?;
+                        let val = lower_expr(&a.value, opts, counter, schemas)?;
                         let col = a.column.render(dialect);
                         exprs.push(format!("{val} AS {col}"));
                     }
@@ -447,24 +536,24 @@ fn lower_single_stage(
             Ok((sql, None))
         }
         PipeOp::Aggregate { items, group_by } => {
-            let sql = lower_aggregate_sql(items, group_by, &from, None, opts, counter)?;
+            let sql = lower_aggregate_sql(items, group_by, &from, None, opts, counter, schemas)?;
             Ok((sql, None))
         }
         PipeOp::Limit { count, offset } => {
             let mut sql = format!("SELECT * FROM {from}");
             if let Some(c) = count {
                 sql.push_str(" LIMIT ");
-                sql.push_str(&lower_expr(c, opts, counter)?);
+                sql.push_str(&lower_expr(c, opts, counter, schemas)?);
             }
             if let Some(off) = offset {
                 sql.push_str(" OFFSET ");
-                sql.push_str(&lower_expr(off, opts, counter)?);
+                sql.push_str(&lower_expr(off, opts, counter, schemas)?);
             }
             Ok((sql, keep_alias))
         }
         PipeOp::Distinct => Ok((format!("SELECT DISTINCT * FROM {from}"), keep_alias)),
         PipeOp::Window { items } => {
-            let proj = lower_select_items(items, opts, counter)?;
+            let proj = lower_select_items(items, opts, counter, schemas)?;
             Ok((format!("SELECT *, {proj} FROM {from}"), keep_alias))
         }
         PipeOp::SetOp {
@@ -487,7 +576,7 @@ fn lower_single_stage(
 
             let mut sql = format!("SELECT * FROM {prev_cte}");
             for rhs in queries {
-                let rhs_lowered = lower_query_with_counter(rhs, opts, counter)?;
+                let rhs_lowered = lower_query_with_counter(rhs, opts, counter, schemas)?;
                 let rhs_branch = wrap_setop_branch(rhs, &rhs_lowered);
                 sql.push_str(&format!(" {op_kw}{quant_kw}{by_name_kw} {rhs_branch}"));
             }
@@ -499,7 +588,7 @@ fn lower_single_stage(
             unit,
             repeatable,
         } => {
-            let amt = lower_expr(amount, opts, counter)?;
+            let amt = lower_expr(amount, opts, counter, schemas)?;
             let sql = match dialect {
                 Dialect::DataFusion => match unit {
                     SampleUnit::Percent => {
@@ -519,7 +608,7 @@ fn lower_single_stage(
                         SampleUnit::Rows => "ROWS",
                     };
                     let rep = if let Some(seed) = repeatable {
-                        format!(" REPEATABLE ({})", lower_expr(seed, opts, counter)?)
+                        format!(" REPEATABLE ({})", lower_expr(seed, opts, counter, schemas)?)
                     } else {
                         String::new()
                     };
@@ -541,7 +630,7 @@ fn lower_single_stage(
                 Dialect::Ansi => format!("TABLE {prev_cte}"),
             });
             for arg in args {
-                rendered_args.push(lower_expr(arg, opts, counter)?);
+                rendered_args.push(lower_expr(arg, opts, counter, schemas)?);
             }
             let out_alias = alias.as_ref().map(|a| a.render(dialect));
             let sql = if let Some(a) = &out_alias {
@@ -560,13 +649,13 @@ fn lower_single_stage(
             values,
         } => match dialect {
             Dialect::DataFusion => Err(CompileError::lowering(
-                "PIVOT lowering in DataFusion requires a preceding `|> SELECT <group_cols>, <pivot_col>, <val_col>` stage",
+                "PIVOT lowering in DataFusion requires a known input schema (register tables or add a preceding `|> SELECT <group_cols>, <pivot_col>, <val_col>` stage)",
             )),
             Dialect::DuckDb | Dialect::Ansi => {
-                let agg_sql = lower_select_items(aggregates, opts, counter)?;
+                let agg_sql = lower_select_items(aggregates, opts, counter, schemas)?;
                 let mut val_sqls = Vec::with_capacity(values.len());
                 for v in values {
-                    let expr_sql = lower_expr(&v.expr, opts, counter)?;
+                    let expr_sql = lower_expr(&v.expr, opts, counter, schemas)?;
                     if let Some(a) = &v.alias {
                         val_sqls.push(format!("{expr_sql} AS {}", a.render(dialect)));
                     } else {
@@ -652,15 +741,16 @@ fn lower_from_clause(
     from: &FromClause,
     opts: &CompileOptions,
     counter: &mut usize,
+    schemas: &BTreeMap<String, Vec<String>>,
 ) -> Result<String, CompileError> {
-    let mut out = lower_table_source(&from.source, opts, counter)?;
+    let mut out = lower_table_source(&from.source, opts, counter, schemas)?;
     if let Some(alias) = &from.alias {
         out.push_str(" AS ");
         out.push_str(&alias.render(opts.dialect));
     }
     for join in &from.joins {
         out.push(' ');
-        out.push_str(&lower_inline_join(join, opts, counter)?);
+        out.push_str(&lower_inline_join(join, opts, counter, schemas)?);
     }
     Ok(out)
 }
@@ -669,18 +759,19 @@ fn lower_table_source(
     source: &TableSource,
     opts: &CompileOptions,
     counter: &mut usize,
+    schemas: &BTreeMap<String, Vec<String>>,
 ) -> Result<String, CompileError> {
     match source {
         TableSource::Table { parts, .. } => Ok(render_qualified_ident(parts, opts.dialect)),
         TableSource::Subquery { query, .. } => {
-            let inner = lower_query_with_counter(query, opts, counter)?;
+            let inner = lower_query_with_counter(query, opts, counter, schemas)?;
             Ok(format!("({inner})"))
         }
         TableSource::Function { name, args, .. } => {
             let fn_name = render_qualified_ident(name, opts.dialect);
             let mut rendered = Vec::with_capacity(args.len());
             for a in args {
-                rendered.push(lower_expr(a, opts, counter)?);
+                rendered.push(lower_expr(a, opts, counter, schemas)?);
             }
             Ok(format!("{fn_name}({})", rendered.join(", ")))
         }
@@ -691,6 +782,7 @@ fn lower_inline_join(
     join: &InlineJoin,
     opts: &CompileOptions,
     counter: &mut usize,
+    schemas: &BTreeMap<String, Vec<String>>,
 ) -> Result<String, CompileError> {
     lower_join_clause(
         join.kind,
@@ -699,6 +791,7 @@ fn lower_inline_join(
         join.condition.as_ref(),
         opts,
         counter,
+        schemas,
     )
 }
 
@@ -709,10 +802,11 @@ fn lower_join_clause(
     condition: Option<&JoinCondition>,
     opts: &CompileOptions,
     counter: &mut usize,
+    schemas: &BTreeMap<String, Vec<String>>,
 ) -> Result<String, CompileError> {
     let mut out = String::from(join_kind_sql(kind));
     out.push(' ');
-    out.push_str(&lower_table_source(target, opts, counter)?);
+    out.push_str(&lower_table_source(target, opts, counter, schemas)?);
     if let Some(a) = alias {
         out.push_str(" AS ");
         out.push_str(&a.render(opts.dialect));
@@ -721,7 +815,7 @@ fn lower_join_clause(
         match cond {
             JoinCondition::On(expr) => {
                 out.push_str(" ON ");
-                out.push_str(&lower_expr(expr, opts, counter)?);
+                out.push_str(&lower_expr(expr, opts, counter, schemas)?);
             }
             JoinCondition::Using(cols) => {
                 let rendered: Vec<String> = cols.iter().map(|c| c.render(opts.dialect)).collect();
@@ -755,12 +849,13 @@ fn lower_aggregate_sql(
     where_clause: Option<&str>,
     opts: &CompileOptions,
     counter: &mut usize,
+    schemas: &BTreeMap<String, Vec<String>>,
 ) -> Result<String, CompileError> {
     let dialect = opts.dialect;
     let mut select_list = Vec::new();
     let mut group_exprs = Vec::new();
     for g in group_by {
-        let expr_sql = lower_expr(&g.expr, opts, counter)?;
+        let expr_sql = lower_expr(&g.expr, opts, counter, schemas)?;
         group_exprs.push(expr_sql.clone());
         if let Some(a) = &g.alias {
             select_list.push(format!("{expr_sql} AS {}", a.render(dialect)));
@@ -769,7 +864,7 @@ fn lower_aggregate_sql(
         }
     }
     for item in items {
-        select_list.push(lower_select_item(item, opts, counter)?);
+        select_list.push(lower_select_item(item, opts, counter, schemas)?);
     }
     let mut sql = format!("SELECT {} FROM {from}", select_list.join(", "));
     if let Some(pred) = where_clause {
@@ -783,6 +878,7 @@ fn lower_aggregate_sql(
     Ok(sql)
 }
 
+#[allow(clippy::too_many_arguments)]
 fn lower_select_pivot_datafusion(
     select_items: &[SelectItem],
     aggregates: &[SelectItem],
@@ -791,6 +887,7 @@ fn lower_select_pivot_datafusion(
     from: &str,
     opts: &CompileOptions,
     counter: &mut usize,
+    schemas: &BTreeMap<String, Vec<String>>,
 ) -> Result<String, CompileError> {
     let dialect = opts.dialect;
     let for_name = for_column.unquoted_name().to_ascii_lowercase();
@@ -816,7 +913,7 @@ fn lower_select_pivot_datafusion(
         if out_name == for_name || (!uses_star_agg && agg_words.contains(&out_name)) {
             continue;
         }
-        let expr_sql = lower_expr(&item.expr, opts, counter)?;
+        let expr_sql = lower_expr(&item.expr, opts, counter, schemas)?;
         group_by_exprs.push(expr_sql.clone());
         if let Some(a) = &item.alias {
             group_selects.push(format!("{expr_sql} AS {}", a.render(dialect)));
@@ -830,11 +927,12 @@ fn lower_select_pivot_datafusion(
     let multi_agg = aggregates.len() > 1;
 
     for val in values {
-        let val_sql = lower_expr(&val.expr, opts, counter)?;
+        let val_sql = lower_expr(&val.expr, opts, counter, schemas)?;
         let val_label = pivot_value_label(val, &val_sql);
         for agg in aggregates {
-            let cond_agg =
-                rewrite_agg_with_pivot_filter(&agg.expr, &for_sql, &val_sql, opts, counter)?;
+            let cond_agg = rewrite_agg_with_pivot_filter(
+                &agg.expr, &for_sql, &val_sql, opts, counter, schemas,
+            )?;
             let col_alias = if let Some(agg_alias) = &agg.alias {
                 if multi_agg {
                     format!("{val_label}_{}", agg_alias.unquoted_name())
@@ -927,6 +1025,7 @@ fn rewrite_agg_with_pivot_filter(
     val_sql: &str,
     opts: &CompileOptions,
     counter: &mut usize,
+    schemas: &BTreeMap<String, Vec<String>>,
 ) -> Result<String, CompileError> {
     if expr.parts.len() == 2 {
         if let (ExprPart::Token(fn_tok), ExprPart::Paren(arg_expr, _)) =
@@ -934,7 +1033,7 @@ fn rewrite_agg_with_pivot_filter(
         {
             if fn_tok.kind == ExprTokenKind::Word {
                 let fn_name = &fn_tok.text;
-                let arg_sql = lower_expr(arg_expr, opts, counter)?;
+                let arg_sql = lower_expr(arg_expr, opts, counter, schemas)?;
                 if arg_sql.trim() == "*" {
                     return Ok(format!(
                         "NULLIF({fn_name}(CASE WHEN {for_sql} = {val_sql} THEN 1 END), 0)"
@@ -963,10 +1062,11 @@ fn lower_select_items(
     items: &[SelectItem],
     opts: &CompileOptions,
     counter: &mut usize,
+    schemas: &BTreeMap<String, Vec<String>>,
 ) -> Result<String, CompileError> {
     let mut out = Vec::with_capacity(items.len());
     for item in items {
-        out.push(lower_select_item(item, opts, counter)?);
+        out.push(lower_select_item(item, opts, counter, schemas)?);
     }
     Ok(out.join(", "))
 }
@@ -975,8 +1075,9 @@ fn lower_select_item(
     item: &SelectItem,
     opts: &CompileOptions,
     counter: &mut usize,
+    schemas: &BTreeMap<String, Vec<String>>,
 ) -> Result<String, CompileError> {
-    let expr_sql = lower_expr(&item.expr, opts, counter)?;
+    let expr_sql = lower_expr(&item.expr, opts, counter, schemas)?;
     if let Some(alias) = &item.alias {
         Ok(format!("{expr_sql} AS {}", alias.render(opts.dialect)))
     } else {
@@ -988,10 +1089,11 @@ fn lower_order_by_items(
     items: &[OrderByItem],
     opts: &CompileOptions,
     counter: &mut usize,
+    schemas: &BTreeMap<String, Vec<String>>,
 ) -> Result<String, CompileError> {
     let mut out = Vec::with_capacity(items.len());
     for item in items {
-        let mut s = lower_expr(&item.expr, opts, counter)?;
+        let mut s = lower_expr(&item.expr, opts, counter, schemas)?;
         if let Some(dir) = item.direction {
             s.push_str(match dir {
                 SortDirection::Asc => " ASC",
@@ -1013,6 +1115,7 @@ fn lower_expr(
     expr: &SqlExpr,
     opts: &CompileOptions,
     counter: &mut usize,
+    schemas: &BTreeMap<String, Vec<String>>,
 ) -> Result<String, CompileError> {
     let mut out = String::new();
     let mut prev: Option<&ExprPart> = None;
@@ -1037,11 +1140,11 @@ fn lower_expr(
             }
             ExprPart::Paren(inner, _) => {
                 out.push('(');
-                out.push_str(&lower_expr(inner, opts, counter)?);
+                out.push_str(&lower_expr(inner, opts, counter, schemas)?);
                 out.push(')');
             }
             ExprPart::Subquery(sub, _) => {
-                let lowered = lower_query_with_counter(sub, opts, counter)?;
+                let lowered = lower_query_with_counter(sub, opts, counter, schemas)?;
                 out.push('(');
                 out.push_str(&lowered);
                 out.push(')');
@@ -1122,5 +1225,131 @@ fn render_with_ctes(
             .collect();
         let compact_outer = outer.split_whitespace().collect::<Vec<_>>().join(" ");
         format!("{with_kw}{} {compact_outer}", defs.join(", "))
+    }
+}
+
+fn ident_from_col_name(name: &str) -> Ident {
+    let valid_unquoted = !name.is_empty()
+        && name
+            .chars()
+            .next()
+            .is_some_and(|c| c.is_ascii_alphabetic() || c == '_')
+        && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
+    if valid_unquoted {
+        Ident {
+            raw: name.to_string(),
+            kind: IdentKind::Unquoted,
+            span: Span::default(),
+        }
+    } else {
+        Ident {
+            raw: format!("\"{}\"", name.replace('"', "\"\"")),
+            kind: IdentKind::DoubleQuoted,
+            span: Span::default(),
+        }
+    }
+}
+
+fn select_item_output_ident(item: &SelectItem) -> Option<Ident> {
+    if let Some(a) = &item.alias {
+        return Some(a.clone());
+    }
+    if expr_has_star(&item.expr) {
+        return None;
+    }
+    expr_trailing_ident(&item.expr).map(|s| ident_from_col_name(&s))
+}
+
+fn select_items_from_cols(cols: &[Ident]) -> Vec<SelectItem> {
+    cols.iter()
+        .map(|id| {
+            let kind = match id.kind {
+                IdentKind::Unquoted => ExprTokenKind::Word,
+                IdentKind::DoubleQuoted => ExprTokenKind::QuotedIdent,
+                IdentKind::BacktickQuoted => ExprTokenKind::BacktickIdent,
+            };
+            SelectItem {
+                expr: SqlExpr {
+                    parts: vec![ExprPart::Token(ExprToken {
+                        kind,
+                        text: id.raw.clone(),
+                        span: id.span,
+                    })],
+                    span: id.span,
+                },
+                alias: None,
+                span: id.span,
+            }
+        })
+        .collect()
+}
+
+fn lookup_table_schema(
+    parts: &[Ident],
+    schemas: &BTreeMap<String, Vec<String>>,
+) -> Option<Vec<Ident>> {
+    if schemas.is_empty() || parts.is_empty() {
+        return None;
+    }
+    let qualified = parts
+        .iter()
+        .map(|p| p.unquoted_name().to_ascii_lowercase())
+        .collect::<Vec<_>>()
+        .join(".");
+    let cols = schemas.get(&qualified).or_else(|| {
+        let last = parts.last()?.unquoted_name().to_ascii_lowercase();
+        schemas.get(&last)
+    })?;
+    Some(cols.iter().map(|c| ident_from_col_name(c)).collect())
+}
+
+fn update_columns_after_stage(current: Option<Vec<Ident>>, op: &PipeOp) -> Option<Vec<Ident>> {
+    match op {
+        PipeOp::Where { .. }
+        | PipeOp::OrderBy { .. }
+        | PipeOp::Limit { .. }
+        | PipeOp::Distinct
+        | PipeOp::As { .. }
+        | PipeOp::TableSample { .. }
+        | PipeOp::Set { .. } => current,
+        PipeOp::Drop { columns } => {
+            let mut cols = current?;
+            let drop_names: std::collections::HashSet<String> = columns
+                .iter()
+                .map(|c| c.unquoted_name().to_ascii_lowercase())
+                .collect();
+            cols.retain(|c| !drop_names.contains(&c.unquoted_name().to_ascii_lowercase()));
+            Some(cols)
+        }
+        PipeOp::Rename { renames } => {
+            let mut cols = current?;
+            let old_names: std::collections::HashSet<String> = renames
+                .iter()
+                .map(|r| r.old_name.unquoted_name().to_ascii_lowercase())
+                .collect();
+            cols.retain(|c| !old_names.contains(&c.unquoted_name().to_ascii_lowercase()));
+            for r in renames {
+                cols.push(r.new_name.clone());
+            }
+            Some(cols)
+        }
+        PipeOp::Extend { items } | PipeOp::Window { items } => {
+            let mut cols = current?;
+            for item in items {
+                cols.push(select_item_output_ident(item)?);
+            }
+            Some(cols)
+        }
+        PipeOp::Select { items, .. } => items.iter().map(select_item_output_ident).collect(),
+        PipeOp::Aggregate { items, group_by } => group_by
+            .iter()
+            .chain(items.iter())
+            .map(select_item_output_ident)
+            .collect(),
+        PipeOp::Join { .. }
+        | PipeOp::SetOp { .. }
+        | PipeOp::Call { .. }
+        | PipeOp::Pivot { .. }
+        | PipeOp::Unpivot { .. } => None,
     }
 }

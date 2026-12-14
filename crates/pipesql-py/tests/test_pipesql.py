@@ -92,3 +92,32 @@ def test_run_delta_lake_join_parquet() -> None:
         {"team": "ops", "denials": 1},
         {"team": "plat", "denials": 1},
     ]
+
+
+def test_rewrite_explain_and_direct_pivot() -> None:
+    src = "FROM events |> RENAME status AS decision |> WINDOW ROW_NUMBER() OVER (ORDER BY event_id) AS rn"
+    rewritten = pipesql.rewrite(src, dialect="databricks")
+    pipesql.check(rewritten, dialect="databricks")
+    assert "EXTEND status AS decision" in rewritten
+    assert "DROP status" in rewritten
+    assert "EXTEND ROW_NUMBER()" in rewritten
+
+    # Multi-statement format + check
+    script = "from a |> where x = 1;\nfrom b |> select y;"
+    assert pipesql.format_sql(script) == "FROM a\n|> WHERE x = 1;\n\nFROM b\n|> SELECT y;\n"
+    pipesql.check(script, dialect="databricks")
+
+    # Direct PIVOT without explicit SELECT uses registered Parquet schema
+    pivot_sql = (
+        "FROM orders |> WHERE amount > 0 |> DROP order_id "
+        "|> PIVOT (SUM(amount) FOR category IN ('compute', 'gpu')) |> ORDER BY agent_id"
+    )
+    info = pipesql.explain(pivot_sql, tables={"orders": str(DATA_DIR / "orders.parquet")})
+    assert info["stage_count"] == 4
+    assert info["stages"] == ["WHERE", "DROP", "PIVOT", "ORDER BY"]
+    assert "SUM(CASE WHEN category = 'compute'" in info["compiled_sql"]
+    assert info["logical_plan"] is not None
+
+    pivot_rows = pipesql.run(pivot_sql, {"orders": str(DATA_DIR / "orders.parquet")})
+    assert len(pivot_rows) > 0
+    assert {"agent_id", "compute", "gpu"}.issubset(pivot_rows[0].keys())

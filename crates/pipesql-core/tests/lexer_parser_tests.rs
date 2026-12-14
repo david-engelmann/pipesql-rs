@@ -386,3 +386,24 @@ fn formatter_preserves_trailing_eof_comments_idempotently() {
     assert!(fmt1.contains("-- end of query"));
     assert!(fmt1.contains("-- trailing note"));
 }
+
+#[test]
+fn script_parse_format_and_check_handle_multi_statement_files() {
+    let script = "from a |> where x = 1;\n-- second query\nfrom b |> rename c as d;";
+    let queries = pipesql_core::parse_script(script).expect("parse script");
+    assert_eq!(queries.len(), 2);
+
+    let formatted = pipesql_core::format_script(script).expect("format script");
+    let formatted_twice = pipesql_core::format_script(&formatted).expect("format script 2");
+    assert_eq!(formatted, formatted_twice);
+    assert!(formatted.contains("-- second query"));
+
+    assert!(pipesql_core::check_script(script, pipesql_core::PipeDialect::Databricks).is_err());
+    assert!(pipesql_core::check_script(script, pipesql_core::PipeDialect::GoogleSql).is_ok());
+
+    let (rewritten, count) =
+        pipesql_core::rewrite_script(script, pipesql_core::PipeDialect::Databricks)
+            .expect("rewrite script");
+    assert_eq!(count, 1);
+    assert!(pipesql_core::check_script(&rewritten, pipesql_core::PipeDialect::Databricks).is_ok());
+}

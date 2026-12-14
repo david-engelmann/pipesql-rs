@@ -16,8 +16,8 @@ name = "pipesql"
 path = "src/main.rs"
 
 [dependencies]
-pipesql-core = { version = "0.1.0", path = "../pipesql-core" }
-pipesql-exec = { version = "0.1.0", path = "../pipesql-exec" }
+pipesql-core = { version = "0.2.0", path = "../pipesql-core" }
+pipesql-exec = { version = "0.2.0", path = "../pipesql-exec" }
 clap.workspace = true
 tokio.workspace = true
 miette.workspace = true

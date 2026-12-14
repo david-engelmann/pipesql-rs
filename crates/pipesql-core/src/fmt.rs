@@ -6,7 +6,7 @@ use crate::ast::{
     SetOpKind, SetQuantifier, SortDirection, SqlExpr, TableSource,
 };
 use crate::error::ParseError;
-use crate::parse;
+use crate::{parse, parse_script};
 
 /// Format a Pipe SQL string into canonical style while preserving comments.
 ///
@@ -17,6 +17,23 @@ use crate::parse;
 pub fn format_sql(input: &str) -> Result<String, ParseError> {
     let query = parse(input)?;
     Ok(format_query(&query))
+}
+
+/// Format a multi-statement Pipe SQL script deterministically.
+pub fn format_script(input: &str) -> Result<String, ParseError> {
+    let queries = parse_script(input)?;
+    Ok(format_queries(&queries))
+}
+
+/// Format a slice of parsed [`Query`] ASTs separated by blank lines.
+pub fn format_queries(queries: &[Query]) -> String {
+    let rendered: Vec<String> = queries
+        .iter()
+        .map(|q| format_query(q).trim_end_matches('\n').to_string())
+        .collect();
+    let mut out = rendered.join("\n\n");
+    out.push('\n');
+    out
 }
 
 /// Format a parsed [`Query`] AST deterministically.

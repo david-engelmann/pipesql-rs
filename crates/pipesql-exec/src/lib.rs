@@ -24,7 +24,7 @@ use datafusion::arrow::record_batch::RecordBatch;
 use datafusion::arrow::util::display::array_value_to_string;
 use datafusion::prelude::{CsvReadOptions, JsonReadOptions, ParquetReadOptions, SessionContext};
 use miette::Diagnostic;
-use pipesql_core::{compile, parse, CompileOptions, Dialect, PipeDialect};
+use pipesql_core::{compile_with_schemas, parse, CompileOptions, Dialect, PipeDialect};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Number, Value};
 use std::collections::BTreeMap;
@@ -210,6 +210,25 @@ impl LocalEngine {
         Ok(ctx)
     }
 
+    async fn collect_registered_schemas(
+        &self,
+        ctx: &SessionContext,
+    ) -> BTreeMap<String, Vec<String>> {
+        let mut schemas = BTreeMap::new();
+        for name in self.tables.keys() {
+            if let Ok(provider) = ctx.table_provider(name.as_str()).await {
+                let cols: Vec<String> = provider
+                    .schema()
+                    .fields()
+                    .iter()
+                    .map(|f| f.name().clone())
+                    .collect();
+                schemas.insert(name.to_ascii_lowercase(), cols);
+            }
+        }
+        schemas
+    }
+
     /// Compile and execute a Pipe SQL query against registered local tables (defaults to `Databricks`).
     pub async fn execute(&self, pipe_sql: &str) -> Result<QueryResult, ExecError> {
         self.execute_with_dialect(pipe_sql, PipeDialect::Databricks)
@@ -222,15 +241,17 @@ impl LocalEngine {
         pipe_sql: &str,
         source_dialect: PipeDialect,
     ) -> Result<QueryResult, ExecError> {
-        let compiled_sql = compile(
+        let ctx = self.build_context().await?;
+        let schemas = self.collect_registered_schemas(&ctx).await;
+        let compiled_sql = compile_with_schemas(
             pipe_sql,
             &CompileOptions {
                 dialect: Dialect::DataFusion,
                 source_dialect,
                 pretty: true,
             },
+            &schemas,
         )?;
-        let ctx = self.build_context().await?;
         let df = ctx
             .sql(&compiled_sql)
             .await
@@ -277,20 +298,27 @@ impl LocalEngine {
     ) -> Result<ExplainResult, ExecError> {
         let ast = parse(pipe_sql)?;
         pipesql_core::validate(&ast, pipe_sql, source_dialect)?;
-        let compiled_sql = pipesql_core::lower::lower_query(
+        let stages: Vec<String> = ast.stages.iter().map(|s| s.op.name().to_string()).collect();
+
+        let (ctx_opt, schemas) = if self.tables.is_empty() {
+            (None, BTreeMap::new())
+        } else {
+            let ctx = self.build_context().await?;
+            let schemas = self.collect_registered_schemas(&ctx).await;
+            (Some(ctx), schemas)
+        };
+
+        let compiled_sql = pipesql_core::lower::lower_query_with_schemas(
             &ast,
             &CompileOptions {
                 dialect: Dialect::DataFusion,
                 source_dialect,
                 pretty: true,
             },
+            &schemas,
         )?;
-        let stages: Vec<String> = ast.stages.iter().map(|s| s.op.name().to_string()).collect();
 
-        let (logical_plan, physical_plan) = if self.tables.is_empty() {
-            (None, None)
-        } else {
-            let ctx = self.build_context().await?;
+        let (logical_plan, physical_plan) = if let Some(ctx) = ctx_opt {
             let df = ctx
                 .sql(&compiled_sql)
                 .await
@@ -306,6 +334,8 @@ impl LocalEngine {
                 })
                 .ok();
             (Some(logical), physical)
+        } else {
+            (None, None)
         };
 
         Ok(ExplainResult {

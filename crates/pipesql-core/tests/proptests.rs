@@ -183,5 +183,18 @@ proptest! {
             );
             prop_assert!(lowered.is_ok(), "lowering failed for {dialect:?}: {lowered:?}");
         }
+
+        let formatted_script = pipesql_core::format_script(&fmt1).expect("format_script must succeed");
+        prop_assert_eq!(&formatted_script, &fmt1);
+
+        let (rewritten, _count) = pipesql_core::rewrite_sql(&fmt1, PipeDialect::Databricks)
+            .expect("rewrite_sql must succeed");
+        prop_assert!(
+            pipesql_core::check(&rewritten, PipeDialect::Databricks).is_ok(),
+            "rewritten query must pass Databricks check:\n{rewritten}"
+        );
+        let (_, second_count) = pipesql_core::rewrite_sql(&rewritten, PipeDialect::Databricks)
+            .expect("rewrite must be idempotent");
+        prop_assert_eq!(second_count, 0);
     }
 }

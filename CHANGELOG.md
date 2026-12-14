@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-14
+
+### Added
+- **AST Dialect Auto-Rewriter (`pipesql-core::rewrite`, `pipesql check --fix`, `pipesql.rewrite()`):**
+  - Losslessly rewrites GoogleSQL-only constructs (`|> DISTINCT` -> `|> SELECT DISTINCT *`, `|> RENAME` -> `|> EXTEND ... |> DROP ...`, `|> WINDOW` -> `|> EXTEND`, and multi-branch `|> UNION/INTERSECT/EXCEPT (a), (b)` -> chained single-branch stages) across CTEs and nested subqueries.
+  - Proven DataFusion result-equivalent across all 17 GoogleSQL-only Databricks differential corpus fixtures.
+- **Schema-Aware DataFusion `PIVOT` Lowering (`compile_with_schemas`, `LocalEngine::collect_registered_schemas`):**
+  - Automatically tracks table and pipeline column schemas from registered DataFusion Parquet, CSV, JSON, and Delta Lake tables so `FROM tbl |> ... |> PIVOT (...)` executes directly without requiring a preceding `|> SELECT` stage.
+- **Multi-Statement Script Support (`parse_script`, `format_script`, `check_script`, `rewrite_script`):**
+  - Supports semicolon-separated multi-query `.sql` scripts across `pipesql check`, `pipesql check --fix`, `pipesql fmt`, `pipesql-core`, and the Python API.
+- **Built-In Language Server (`pipesql lsp`):**
+  - Zero-dependency stdio JSON-RPC LSP server providing live dialect diagnostics (`textDocument/publishDiagnostics`), deterministic script formatting (`textDocument/formatting`), compiled SQL hover previews (`textDocument/hover`), and one-click Databricks quick-fix code actions (`textDocument/codeAction`).
+- **Python API Parity & Universal `abi3` Wheels:**
+  - Added `pipesql.rewrite(sql, dialect="databricks")` and `pipesql.explain(sql, tables=None, dialect="databricks")` with full PEP 561 `ExplainResult` type stubs.
+  - Enabled PyO3 `abi3-py39` so PyPI wheels support CPython 3.9+ out of the box.
+
 ## [0.1.0] - 2026-12-13
 
 ### Added

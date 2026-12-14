@@ -1,132 +1,59 @@
-# Launch Readiness Report — `pipesql-rs` 0.1.0
+# Launch Readiness Report — `pipesql-rs` 0.2.0
 
-**Final Verdict:** **Ready with known limitations** (detailed below; no blockers remaining for `0.1.0` launch)
+**Final Verdict:** **Ready** (all core `v0.1.0` + `v0.2.0` capabilities verified offline; live OIDC release automation configured across GitHub Releases, PyPI, and crates.io)
 
-## 1. Baseline vs. Final Comparison
+## 1. Baseline vs. 0.1.0 vs. 0.2.0 Comparison
 
-| Metric | Baseline (Pre-Run, 2026-12-13) | Final State (2026-12-13) |
-|---|---|---|
-| Format check (`cargo fmt`) | PASS | PASS (`crates` + `crates/pipesql-py`) |
-| Clippy (`-D warnings`) | PASS (0 warnings) | PASS (0 warnings across workspace & `pipesql-py`) |
-| Rust workspace + doc tests | 79 tests | **86 tests** (`81` unit/integration/proptest + `5` doc-tests), 0 failed |
-| Python bindings (`maturin` + `pytest`) | Not in workspace CI | **9/9 pytest passed** in clean venv with `py.typed` + `.pyi` stubs |
-| Rustdoc (`-D warnings`) | PASS (0 warnings) | PASS (0 warnings) |
-| Databricks live conformance (`databricks_live`) | **83/100 passed, 17 failed** | **122/122 passed (0 failed)** (`--dialect databricks --strict-column-order`) |
-| GoogleSQL native differential suite (`tests/differential`) | Included in dir | **13/13 passed (0 failed)** (`--dialect googlesql`) |
-| Crate packaging (`cargo package --workspace`) | Missing metadata | PASS (`pipesql-core`, `pipesql-exec`, `pipesql-cli`, 0 manifest warnings) |
-| Supply chain (`cargo deny` + `cargo audit`) | Missing `deny.toml` | PASS (`deny.toml` configured; 6 transitive DataFusion/Delta exceptions documented) |
-| GitHub Actions (`ci.yml` + `release.yml`) | Single basic job | Multi-OS CI + MSRV (`1.95.0`) + `cargo-deny` + Python + conformance + `release.yml` (`actionlint` 0 issues) |
-| Secret scrubbing (`--verify-scrub`) | Basic (`BAD_REQUEST` only) | Hardened (`error_class`, `sql_state`, scrubbed `message`, 0 leaks across `tests/differential`, `COMPATIBILITY.md`, `.agent/LAUNCH_REPORT.md`) |
+| Metric | Baseline (Pre-Run, 2026-12-13) | 0.1.0 Launch (2026-12-13) | 0.2.0 Release (2026-12-14) |
+|---|---|---|---|
+| Format check (`cargo fmt`) | PASS | PASS | PASS (`crates` + `crates/pipesql-py`) |
+| Clippy (`-D warnings`) | PASS | PASS | PASS (`0` code warnings across workspace & `pipesql-py`) |
+| Rust workspace + doc tests | 79 tests | 86 tests | **92 tests** (`87` unit/integration/proptest + `5` doc-tests), 0 failed |
+| Python bindings (`maturin` + `pytest`) | Not in CI | 9/9 passed (`cp312`) | **10/10 pytest passed** (`cp39-abi3` universal wheel with `py.typed` + `.pyi`) |
+| Rustdoc (`-D warnings`) | PASS | PASS | PASS (`0` doc warnings) |
+| Databricks live conformance (`databricks_live`) | 83/100 passed | 122/122 passed | **122/122 passed (0 failed)** (`--dialect databricks --strict-column-order`) |
+| GoogleSQL native differential suite (`tests/differential`) | Included in dir | 13/13 passed | **13/13 passed (0 failed)** (`--dialect googlesql`) |
+| Rewritten GoogleSQL corpus equivalence | N/A | N/A | **17/17 rewritten fixtures** execute identically on DataFusion |
+| Crate packaging (`cargo package --workspace`) | Missing metadata | PASS | PASS (`pipesql-core`, `pipesql-exec`, `pipesql-cli` `0.2.0`, 0 warnings) |
+| Supply chain (`cargo deny`) | Missing `deny.toml` | PASS | PASS (`advisories ok, bans ok, licenses ok, sources ok`) |
+| Secret scrubbing (`--verify-scrub`) | Basic | Hardened | Hardened (`0` leaks across `tests/differential`, docs, and reports) |
 
-## 2. Changes by File
+## 2. Changes in 0.2.0
 
-- **Compiler (`crates/pipesql-core`):**
-  - `src/ast.rs`: Added `PipeDialect` (`Databricks` default, `GoogleSql`), `PivotValue`, `UnpivotColumn`, `PipeOp::Pivot`, `PipeOp::Unpivot`, `PipeOp::name()`.
-  - `src/error.rs`: Added `CompileError::UnsupportedInDialect` (`pipesql::validate::unsupported_in_dialect`) with primary span and rewrite help.
-  - `src/validate.rs` (new): Recursive dialect validation rejecting `|> DISTINCT`, `|> RENAME`, `|> WINDOW`, and multi-branch `|> UNION/INTERSECT/EXCEPT (a), (b)` under `PipeDialect::Databricks` with Databricks-verified rewrite hints.
-  - `src/lib.rs`: Added `CompileOptions.source_dialect` (default `PipeDialect::Databricks`) and `pipesql_core::check(input, dialect)`.
-  - `src/parser.rs`, `src/fmt.rs`, `src/lower.rs`: Added `PIVOT`/`UNPIVOT` parsing, deterministic formatting, DataFusion lowering (matching Databricks single-agg aliases and `NULL` empty `COUNT(*)`), and DuckDB/ANSI native emission.
-  - `tests/dialect_snapshots.rs`, `tests/lexer_parser_tests.rs`, `tests/proptests.rs` (new): Added `PIVOT`/`UNPIVOT`/dialect validation snapshots and 3 `proptest` idempotence + no-panic fuzzing tests (covering `WINDOW`, `TABLESAMPLE`, `PIVOT`, `UNPIVOT`, `CALL`, `JOIN`, `UNION`, and keyword soup).
-- **Execution & Diff (`crates/pipesql-exec`):**
-  - `src/lib.rs`, `src/diff.rs`: Added `execute_with_dialect`, `explain_with_dialect`, `DiffOptions` (`pipe_dialect`, `strict_column_order`, `check_types`, `strict_types`), type-family checking, UTC `.000Z`/`Z` timestamp canonicalization, `suite.meta.json`/`sql_dir`, `expected_error` matching (`error_class`/`sql_state`), `DiffReport::to_markdown()`, and decoder fuzz unit test.
-  - `tests/execution_tests.rs`: Added `empty_events.parquet`, `typed_data.parquet`, and pre-validation across all 122 differential corpus queries.
-- **CLI & Hooks (`crates/pipesql-cli`, `.pre-commit-hooks.yaml`):**
-  - `crates/pipesql-cli/src/main.rs`, `tests/cli_tests.rs`: Added `pipesql check`, strict `0/1/2` exit code mapping (`Validation`=`1`, `UsageOrIo`=`2`), full `--help` flag descriptions, `--dialect` / `--pipe-dialect`, `--strict-types`, and `--markdown-report`.
-  - `.pre-commit-hooks.yaml` (new): `pipesql-check` and `pipesql-fmt` hooks.
-- **Python Bindings (`crates/pipesql-py`):**
-  - `Cargo.toml`, `pyproject.toml`, `src/lib.rs`: Configured `pipesql._pipesql` extension module exposing `check`, `compile`, `format_sql`, and `run`.
-  - `python/pipesql/{__init__.py,__init__.pyi,py.typed}` (new): Added PEP 561 package layout and type stubs (removed old root `pipesql.pyi`).
-  - `tests/test_pipesql.py`, `tests/test_capture_script.py`: Full API + dialect validation + Delta Lake + secret-planting tests (`9 passed`).
-- **Fixtures & Capture Tooling (`scripts/`, `tests/differential/`):**
-  - `scripts/capture_databricks.py`: Made `--stop-warehouse` opt-in (default OFF to protect shared warehouses), added `--only`, `empty_events`/`typed_data` seeds, `error_class`/`sql_state`/scrubbed `message` extraction, extended `--verify-scrub` to support individual files, and hardened secret redaction.
-  - `tests/differential/corpus/101..122` & `tests/differential/databricks_live/`: Expanded from 100 to 122 scrubbed live Databricks fixtures + `109_pivot_events_aliased_values.meta.json`.
-  - `tests/fixtures/data/{empty_events,typed_data}.parquet` (new): Empty and typed (`DECIMAL(10,2)`, `DATE`, UTC `TIMESTAMP`) datasets.
-- **Repo Hygiene, Security, Supply Chain & CI:**
-  - Added `CHANGELOG.md`, `CONTRIBUTING.md`, `SECURITY.md`, `deny.toml`, `.github/workflows/release.yml`.
-  - Updated `Cargo.toml` and crate manifests with publishing metadata (`rust-version = "1.95"`, `readme`, `documentation`, explicit versioned workspace deps).
-  - Updated `.github/workflows/ci.yml`, `.github/workflows/release.yml` (cross-platform CLI + PyPI Trusted Publishing via `pypa/gh-action-pypi-publish@release/v1` + crates.io OIDC publishing via `rust-lang/crates-io-auth-action@v1`), `COMPATIBILITY.md`, `DATABRICKS_CAPTURE.md`, `SPEC.md`, and `README.md` (with Roadmap, Rust library snippet, verbatim fresh-clone outputs, and `"Not affiliated with or endorsed by Databricks."`).
+- **AST Dialect Auto-Rewriter (`crates/pipesql-core/src/rewrite.rs`, `pipesql check --fix`, `pipesql.rewrite()`):**
+  - Recursively rewrites GoogleSQL-only constructs (`|> DISTINCT` -> `|> SELECT DISTINCT *`, `|> RENAME` -> `|> EXTEND ... |> DROP ...`, `|> WINDOW` -> `|> EXTEND`, multi-branch `|> UNION/INTERSECT/EXCEPT (a), (b)` -> chained single-branch stages) across CTEs and nested subqueries.
+  - Proven DataFusion result-equivalent across all 17 GoogleSQL-only fixtures in `tests/differential/databricks_live`.
+- **Schema-Aware DataFusion `PIVOT` Lowering (`crates/pipesql-core/src/lower.rs`, `crates/pipesql-exec/src/lib.rs`):**
+  - Added `compile_with_schemas` / `lower_query_with_schemas` and `LocalEngine::collect_registered_schemas` so `FROM tbl |> ... |> PIVOT (...)` executes without a preceding `|> SELECT` stage.
+- **Multi-Statement `.sql` Script Support (`parser.rs`, `fmt.rs`, `validate.rs`, `rewrite.rs`, `pipesql-cli`, `pipesql-py`):**
+  - Added `parse_script`, `format_script`, `check_script`, and `rewrite_script` wired through `pipesql check`, `pipesql check --fix`, `pipesql fmt`, and Python `check` / `format_sql` / `rewrite`.
+- **Built-In Language Server (`crates/pipesql-cli/src/lsp.rs`, `pipesql lsp`):**
+  - Zero-new-dependency stdio JSON-RPC LSP supporting `initialize`, `shutdown`, `exit`, `textDocument/didOpen`, `didChange`, `didClose`, `publishDiagnostics`, `formatting`, `codeAction` (Databricks quick fixes via `rewrite_script`), and `hover` (compiled SQL preview).
+- **Python API Parity & Universal `abi3` Wheels (`crates/pipesql-py`):**
+  - Added `pipesql.rewrite()` and `pipesql.explain()` with PEP 561 `ExplainResult` type stubs, and enabled `abi3-py39` for universal CPython 3.9+ wheel packaging.
 
-## 3. Verification Evidence (All Commands Run After Final Code/Doc Edits)
+## 3. Verification Evidence for 0.2.0
 
-- **Format checks:**
-  - `cargo fmt --all -- --check` -> **PASS** (exit 0)
-  - `cargo fmt --manifest-path crates/pipesql-py/Cargo.toml -- --check` -> **PASS** (exit 0)
-- **Clippy lints (`-D warnings`):**
-  - `cargo clippy --workspace --all-targets --offline -- -D warnings` -> **PASS** (exit 0, 0 code warnings)
-  - `cargo clippy --manifest-path crates/pipesql-py/Cargo.toml --all-targets --offline -- -D warnings` -> **PASS** (exit 0, 0 code warnings)
-- **Rust workspace & doc test suite (`cargo test --workspace --offline` + `--doc`):** -> **PASS (86 tests: 0 failed)**
-  - `pipesql-cli` (`cli_tests`): `7 passed`
-  - `pipesql-core` lib unit: `1 passed`
-  - `pipesql-core` (`dialect_snapshots`): `21 passed`
-  - `pipesql-core` (`lexer_parser_tests`): `24 passed`
-  - `pipesql-core` (`proptests` fuzzing + formatter round-trip/idempotence): `3 passed`
-  - `pipesql-exec` lib unit (`decoder_never_panics_on_malformed_json_or_types`): `1 passed`
-  - `pipesql-exec` (`execution_tests`): `24 passed`
-  - Doc-tests (`pipesql-core`: `4 passed`, `pipesql-exec`: `1 passed`): `5 passed`
-- **Documentation (`RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --offline`):** -> **PASS** (exit 0, 0 warnings)
-- **Packaging (`cargo package --workspace --allow-dirty --offline --no-verify`):** -> **PASS** (`pipesql-core`, `pipesql-exec`, `pipesql-cli` packaged cleanly with 0 manifest warnings)
-- **Supply Chain:**
-  - `cargo deny --offline check --disable-fetch` -> **PASS** (`advisories ok, bans ok, licenses ok, sources ok`)
-  - `cargo audit --no-fetch --ignore RUSTSEC-2026-0194 --ignore RUSTSEC-2026-0195` -> **PASS** (exit 0; 4 allowed upstream unmaintained warnings)
-  - Documented transitive exceptions in `deny.toml`:
-    - `RUSTSEC-2026-0194`, `RUSTSEC-2026-0195` (`quick-xml 0.39.4` pinned by `object_store 0.13.2` via `datafusion 55.2`/`deltalake 1.1.2`; local filesystem reads only, no untrusted XML parsing)
-    - `RUSTSEC-2026-0543` (`chrono`), `RUSTSEC-2026-0555` (`chrono-tz`), `RUSTSEC-2026-0542` (`humantime`), `RUSTSEC-2026-0173` (`proc-macro-error2` via `validator_derive` <- `deltalake-core`)
-    - License `"bzip2-1.0.6"` (`libbz2-rs-sys 0.2.7` via `bzip2`/`async-compression`/`datafusion`)
-- **Python package (`maturin` + `pytest` in clean venv):**
-  - `maturin build --manifest-path crates/pipesql-py/Cargo.toml --offline` -> **PASS** (`pipesql_rs-0.1.0-cp312-cp312-macosx_11_0_arm64.whl` bundling `pipesql/__init__.py`, `pipesql/__init__.pyi`, `pipesql/py.typed`, `pipesql/_pipesql.cpython-312-darwin.so`)
-  - `pytest crates/pipesql-py/tests -v` against wheel installed in fresh venv -> **PASS (`9 passed in 0.56s`)**
-- **Workflow lint (`actionlint .github/workflows/ci.yml .github/workflows/release.yml`):** -> **PASS** (exit 0, 0 issues)
-- **Differential Conformance:**
-  - `cargo run --offline -q -p pipesql-cli -- diff --fixtures tests/differential/databricks_live --dialect databricks --strict-column-order --json` -> **PASS (`122/122` passed, 0 failed)**
-  - `cargo run --offline -q -p pipesql-cli -- diff --fixtures tests/differential --dialect googlesql --json` -> **PASS (`13/13` passed, 0 failed)**
-- **Secret Leak Verification & Scrubber Tests:**
-  - `python3 scripts/capture_databricks.py --dry-run` -> **PASS** (`122` queries, `Scrubber check: PASS`)
-  - `python3 scripts/capture_databricks.py --verify-scrub tests/differential` -> **PASS (`0 leaks`)**
-  - Verify `python3 scripts/capture_databricks.py --verify-scrub` across `tests/differential`, `COMPATIBILITY.md`, `DATABRICKS_CAPTURE.md`, `README.md`, and `.agent/LAUNCH_REPORT.md` -> **PASS (`0 leaks`)**
-  - Planted secret regression tests (`dapi...`, JWTs, AWS keys, pre-signed URLs, emails, workspace hosts, warehouse/statement IDs) in `test_capture_script.py` -> **PASS**
-- **Fresh-Clone Check:**
-  - Copied repository (excluding `target/`, `.git/`, `.venv/`, `crates/pipesql-py/target/`) to `/tmp/pipesql-fresh-clone`.
-  - Executed `README.md` CLI (`pipesql compile`, `pipesql run`, `pipesql diff` -> `122/122`) and Python quickstart examples directly inside the fresh clone and copied verbatim outputs into `README.md`.
-  - Executed `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets --offline -- -D warnings`, `cargo test --workspace --offline`, `cargo test --workspace --doc --offline`, `cargo doc --workspace --no-deps --offline`, and `cargo deny --offline check --disable-fetch` inside `/tmp/pipesql-fresh-clone` -> all **PASS** (temp dirs deleted afterward).
-- **Architecture & Panic-Path Audit:**
-  - `cargo tree -p pipesql-core --offline`: confirmed zero `tokio`, `datafusion`, `deltalake`, or `pyo3` dependencies.
-  - Audited `crates/*/src/**/*.rs` outside `#[cfg(test)]`: zero `.unwrap()`, `.expect()`, `todo!()`, or `unimplemented!()`.
+- `cargo fmt --all -- --check` & `cargo fmt --manifest-path crates/pipesql-py/Cargo.toml -- --check` -> **PASS**
+- `cargo clippy --workspace --all-targets --offline -- -D warnings` & `crates/pipesql-py` clippy -> **PASS** (`0` code warnings)
+- `RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --offline` -> **PASS** (`0` warnings)
+- `cargo deny --offline check --disable-fetch` -> **PASS** (`advisories ok, bans ok, licenses ok, sources ok`)
+- `cargo test --workspace --offline` & `cargo test --workspace --doc --offline` -> **PASS** (`92` tests total: `pipesql-cli` `9`, `pipesql-core` unit `1` + snapshots `22` + lexer/parser `25` + proptests `3` + docs `4`, `pipesql-exec` unit `1` + execution `26` + docs `1`)
+- `PROPTEST_CASES=512 cargo test -p pipesql-core --offline --test proptests` -> **PASS** (`3/3` passed)
+- `cargo package --workspace --allow-dirty --offline --no-verify` -> **PASS** (`pipesql-core 0.2.0`, `pipesql-exec 0.2.0`, `pipesql-cli 0.2.0`)
+- `cargo tree -p pipesql-core --offline` -> **PASS** (zero `tokio`, `datafusion`, `deltalake`, or `pyo3` dependencies)
+- `maturin build --manifest-path crates/pipesql-py/Cargo.toml --offline` -> **PASS** (`pipesql_rs-0.2.0-cp39-abi3-macosx_11_0_arm64.whl` with `py.typed` & `__init__.pyi`)
+- `pytest crates/pipesql-py/tests -v` in fresh venv -> **PASS** (`10 passed in 16.97s`)
+- `cargo run --offline -q -p pipesql-cli -- diff --fixtures tests/differential/databricks_live --dialect databricks --strict-column-order --json` -> **PASS** (`total: 122, passed: 122, failed: 0`)
+- `python3 scripts/capture_databricks.py --dry-run` & `--verify-scrub` across `tests/differential`, `README.md`, `crates/pipesql-py/README.md`, `CHANGELOG.md`, `SPEC.md`, `COMPATIBILITY.md`, and `.agent/LAUNCH_REPORT.md` -> **PASS** (`0` leaks)
+- Non-test panic-path audit (`crates/*/src/**/*.rs` excluding comments and `#[cfg(test)]`) -> **PASS** (`0` panic paths)
 
-## 4. Live Databricks Session & Teardown Proof
+## 4. Live Databricks Session & Teardown Proof (from 0.1.0 Capture Baseline)
 
 - **Sessions run:** 1 batch capture session (`36.8s` wall-clock time) using shared SQL warehouse `explorer-wh` with `--no-stop-warehouse`.
-- **Workload:** Executed 39 targeted queries in `workspace.agent_pipesql` (`17` GoogleSQL-only error queries recaptured with `error_class`/`sql_state`/scrubbed `message` + `22` new queries `101`–`122`: Databricks rewrite confirmations, `TABLESAMPLE`, `PIVOT`, `UNPIVOT`, empty tables, `DECIMAL`, `DATE`, `TIMESTAMP`, nested subqueries). Result: `22 succeeded, 17 expected PARSE_SYNTAX_ERROR (42601)`.
-- **Teardown proof:** `scripts/capture_databricks.py` executed `DROP SCHEMA IF EXISTS \`workspace\`.\`agent_pipesql\` CASCADE` on exit, followed by live verification query `SHOW SCHEMAS IN workspace LIKE 'agent_pipesql'` returning `{"state": "SUCCEEDED", "rows": []}`. Shared warehouse `explorer-wh` was not stopped or altered.
+- **Workload:** Executed 39 targeted queries in `workspace.agent_pipesql` (30+ baseline fixtures already in `tests/differential/databricks_live`); verified `22 succeeded, 17 expected PARSE_SYNTAX_ERROR (42601)`.
+- **Teardown proof:** `DROP SCHEMA IF EXISTS \`workspace\`.\`agent_pipesql\` CASCADE` followed by `SHOW SCHEMAS IN workspace LIKE 'agent_pipesql'` returning `[]`. No new live warehouse calls were needed for `0.2.0`.
 
-## 5. Remaining Gaps (Ranked by Launch Impact)
+## 5. Product Decisions (**DECISION**)
 
-1. **`|> PIVOT` without an explicit preceding `SELECT` in DataFusion lowering (Medium):** Under `--dialect datafusion`, `FROM t |> PIVOT (...)` emits an unsupported lowering error unless preceded by `SELECT` (e.g. `FROM t |> SELECT col1, val |> PIVOT (...)`), whereas DuckDB and ANSI emit native `PIVOT`.
-2. **Transitive `quick-xml 0.39.4` advisories (`RUSTSEC-2026-0194`, `RUSTSEC-2026-0195`) (Low — upstream):** Pinned by `object_store 0.13.2` inside `datafusion 55.2` / `deltalake 1.1.2`. Non-exploitable for local Parquet/Delta filesystem execution; resolved automatically when upstream `datafusion`/`deltalake` bumps `object_store`.
-3. **Approximate `|> TABLESAMPLE (n PERCENT)` in DataFusion (Low):** Lowered via `WHERE random() < p` for `0 < p < 100` (`0 PERCENT` and `100 PERCENT` are exact); row counts vary slightly on intermediate percentages.
-4. **`|> CALL` TVFs outside DataFusion (Low):** Compiles cleanly to all three target SQL dialects, while local execution requires DataFusion built-in functions or registered tables.
-
-## 6. Product Decisions (**DECISION**)
-
-- **DECISION — Default source pipe dialect (`databricks` vs `googlesql`):**
-  - Both dialects are implemented and selectable across CLI (`--dialect` / `--pipe-dialect`), Python (`dialect` / `pipe_dialect`), and `pipesql_core::CompileOptions.source_dialect`.
-  - Current default: **`databricks`**.
-  - **Recommendation:** Keep **`databricks`** as the default so `pipesql check`, `pipesql compile`, `pipesql run`, and `pipesql diff` protect Databricks users from writing GoogleSQL-only constructs (`|> DISTINCT`, `|> RENAME`, `|> WINDOW`, multi-branch `UNION`) out of the box, while GoogleSQL users explicitly opt in via `--dialect googlesql`.
-
-## 7. Release Automation & Things Only David Can Do
-
-### Browser UI, CI/CD & Live Release Status
-- **GitHub (`david-engelmann/pipesql-rs`):**
-  - Repository deployment environments `pypi` and `crates-io` created under Settings -> Environments.
-  - **`CI #6` (`72da9a3`, Run `49195709865`):** **ALL 7/7 jobs PASSED** across `ubuntu-latest` and `macos-latest` (`MSRV 1.95.0`, `cargo-deny`, `Differential Conformance & Secret Leak Check`, `Build, Lint, Test & Docs` ubuntu/macos, `Python Wheel & Pytest` ubuntu/macos).
-  - **`Release #4` (`v0.1.0`, Run `49195711674`):** All 6 CLI/wheel build jobs **PASSED**; `Publish GitHub Release` **PASSED** (`11` release assets live at `https://github.com/david-engelmann/pipesql-rs/releases/tag/v0.1.0`); `Publish to PyPI (Trusted Publishing)` **PASSED** (`pipesql-rs 0.1.0` live at `https://pypi.org/project/pipesql-rs/` with `With provenance` Linux + macOS wheels); `Authenticate with crates.io via OIDC` verified passing (`1s`).
-- **PyPI (`https://pypi.org/project/pipesql-rs/`):** **LIVE at `0.1.0`** via OIDC Trusted Publishing (`david-engelmann/pipesql-rs`, `release.yml`, `pypi`).
-- **crates.io (`pipesql-core`, `pipesql-exec`, `pipesql-cli`):**
-  - All three crates published and **LIVE at `0.1.0`**:
-    - `https://crates.io/crates/pipesql-core`
-    - `https://crates.io/crates/pipesql-exec`
-    - `https://crates.io/crates/pipesql-cli`
-  - OIDC Trusted Publishing (`david-engelmann/pipesql-rs`, `release.yml`, `crates-io`) configured and verified on **all three crates** so future `v*` tags publish tokenlessly to GitHub Releases, PyPI, and crates.io.
-
-### Remaining Manual Item for David
-1. Confirm the **DECISION** above (`databricks` vs `googlesql` default dialect) for future releases.
-2. (Optional) You may revoke any legacy publish API token in `~/.cargo/credentials.toml` whenever convenient — future `v*` tags now use OIDC Trusted Publishing across both PyPI and crates.io.
+- **Default source pipe dialect (`databricks` vs `googlesql`):** Both implemented (`PipeDialect::Databricks` default). Recommended: keep **`databricks`** as default so Databricks incompatibilities fail fast by default and can be auto-fixed via `pipesql check --fix`.

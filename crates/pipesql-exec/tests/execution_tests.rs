@@ -889,3 +889,96 @@ async fn exec_diff_supports_suite_meta_sql_dir_strict_columns_and_markdown() {
     assert!(md.contains("2/2 passed (0 failed)"));
     assert!(md.contains("`case1`"));
 }
+
+#[tokio::test]
+async fn exec_rewritten_googlesql_corpus_matches_databricks_results() {
+    let mut engine = LocalEngine::new();
+    let data = fixture_data_dir();
+    engine.register_table("events", data.join("events.parquet"));
+    engine.register_table("agents", data.join("agents.parquet"));
+    engine.register_table("orders", data.join("orders.parquet"));
+    engine.register_table("metrics", data.join("metrics.parquet"));
+    engine.register_table("empty_events", data.join("empty_events.parquet"));
+    engine.register_table("typed_data", data.join("typed_data.parquet"));
+
+    let corpus_dir = workspace_root()
+        .join("tests")
+        .join("differential")
+        .join("corpus");
+    let target_prefixes = [
+        "017_", "044_", "045_", "046_", "047_", "048_", "049_", "050_", "075_", "076_", "077_",
+        "078_", "079_", "080_", "081_", "082_", "092_",
+    ];
+
+    let mut tested = 0usize;
+    let mut entries: Vec<_> = std::fs::read_dir(&corpus_dir)
+        .expect("read corpus")
+        .filter_map(Result::ok)
+        .map(|e| e.path())
+        .filter(|p| p.extension().and_then(|e| e.to_str()) == Some("sql"))
+        .collect();
+    entries.sort();
+
+    for path in entries {
+        let name = path
+            .file_name()
+            .and_then(|n| n.to_str())
+            .expect("utf8 filename");
+        if !target_prefixes.iter().any(|p| name.starts_with(p)) {
+            continue;
+        }
+        let sql = std::fs::read_to_string(&path).expect("read sql");
+        assert!(
+            pipesql_core::check(&sql, pipesql_core::PipeDialect::GoogleSql).is_ok(),
+            "expected GoogleSql acceptance for {name}"
+        );
+        assert!(
+            pipesql_core::check(&sql, pipesql_core::PipeDialect::Databricks).is_err(),
+            "expected Databricks rejection for {name}"
+        );
+
+        let (rewritten, count) =
+            pipesql_core::rewrite_sql(&sql, pipesql_core::PipeDialect::Databricks)
+                .expect("rewrite_sql");
+        assert!(count > 0, "expected rewrite count > 0 for {name}");
+        assert!(
+            pipesql_core::check(&rewritten, pipesql_core::PipeDialect::Databricks).is_ok(),
+            "rewritten SQL failed Databricks check for {name}:\n{rewritten}"
+        );
+
+        let orig_res = engine
+            .execute_with_dialect(&sql, pipesql_core::PipeDialect::GoogleSql)
+            .await
+            .unwrap_or_else(|e| panic!("original {name} failed: {e}"));
+        let rew_res = engine
+            .execute_with_dialect(&rewritten, pipesql_core::PipeDialect::Databricks)
+            .await
+            .unwrap_or_else(|e| panic!("rewritten {name} failed: {e}"));
+
+        let orig_cols: Vec<_> = orig_res.schema.iter().map(|c| &c.name).collect();
+        let rew_cols: Vec<_> = rew_res.schema.iter().map(|c| &c.name).collect();
+        assert_eq!(orig_cols, rew_cols, "column order mismatch on {name}");
+        assert_eq!(orig_res.rows, rew_res.rows, "row data mismatch on {name}");
+        tested += 1;
+    }
+    assert_eq!(tested, 17);
+}
+
+#[tokio::test]
+async fn exec_schema_aware_direct_pivot_without_preceding_select() {
+    let mut engine = LocalEngine::new();
+    engine.register_table("orders", fixture_data_dir().join("orders.parquet"));
+
+    // Direct `FROM orders |> WHERE ... |> DROP ... |> PIVOT (...)` works without explicit `SELECT`.
+    let sql = "FROM orders |> WHERE amount > 0 |> DROP order_id |> PIVOT (SUM(amount) FOR category IN ('compute', 'gpu')) |> ORDER BY agent_id";
+    let res = engine.execute(sql).await.expect("execute direct pivot");
+    let cols: Vec<&str> = res.schema.iter().map(|c| c.name.as_str()).collect();
+    assert_eq!(cols, vec!["agent_id", "compute", "gpu"]);
+    assert!(!res.rows.is_empty());
+
+    let explained = engine.explain(sql).await.expect("explain direct pivot");
+    assert!(explained
+        .compiled_sql
+        .contains("SUM(CASE WHEN category = 'compute'"));
+    assert!(explained.logical_plan.is_some());
+}

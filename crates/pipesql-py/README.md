@@ -11,6 +11,7 @@
 ## Install
 
 ```bash
+# Universal abi3 wheels for Linux x86_64 & macOS arm64/x86_64 (CPython 3.9+)
 pip install pipesql-rs
 ```
 
@@ -24,7 +25,11 @@ import pipesql
 # Validate Pipe SQL for Databricks compatibility (raises ValueError on violation)
 pipesql.check("FROM events |> WHERE status = 'DENY'", dialect="databricks")
 
-# Format Pipe SQL deterministically
+# Auto-rewrite GoogleSQL-only pipe operators for Databricks
+rewritten = pipesql.rewrite("FROM events |> RENAME status AS decision")
+print(rewritten, end="")
+
+# Format Pipe SQL deterministically (supports multi-statement scripts)
 formatted = pipesql.format_sql("from events |> where status='DENY' |> select agent_id")
 print(formatted, end="")
 
@@ -36,6 +41,13 @@ sql = pipesql.compile(
     pretty=True,
 )
 print(sql)
+
+# Inspect pipe stages, compiled SQL, and optional DataFusion plans
+info = pipesql.explain(
+    "FROM events |> WHERE status = 'DENY' |> LIMIT 3",
+    tables={"events": "tests/fixtures/data/events.parquet"},
+)
+print(info["stage_count"], info["stages"])
 
 # Execute locally over Parquet or Delta Lake tables and return list[dict]
 rows = pipesql.run(

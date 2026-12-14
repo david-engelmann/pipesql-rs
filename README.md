@@ -15,11 +15,13 @@
 ```
 Pipe SQL Source
   -> pipesql-core::lexer     (spanned tokens with byte + line/column offsets)
-  -> pipesql-core::parser    (recursive-descent AST, CTEs, nested pipe subqueries, miette diagnostics)
+  -> pipesql-core::parser    (recursive-descent AST, multi-statement scripts, CTEs, subqueries)
   -> pipesql-core::validate  (source dialect validation: databricks | googlesql)
+  -> pipesql-core::rewrite   (AST auto-rewriter for Databricks compatibility)
   -> pipesql-core::fmt       (lossless, idempotent Pipe SQL formatter)
-  -> pipesql-core::lower     (multi-dialect lowering: datafusion | duckdb | ansi)
+  -> pipesql-core::lower     (schema-aware & multi-dialect lowering: datafusion | duckdb | ansi)
   -> pipesql-exec            (embedded Apache DataFusion 55 + delta-rs 1.1 local runner & diff harness)
+  -> pipesql-cli             (CLI + stdio Language Server `pipesql lsp`)
 ```
 
 `pipesql-core` has zero `tokio`, `datafusion`, `deltalake`, or `pyo3` dependencies so downstream Rust crates can embed the compiler with minimal compile time.
@@ -30,11 +32,11 @@ Pipe SQL Source
 # Install the `pipesql` CLI from crates.io (Rust >= 1.95)
 cargo install pipesql-cli
 
-# Or install Python bindings from PyPI (Linux x86_64 & macOS arm64/x86_64 CPython 3.12 wheels)
+# Or install Python bindings from PyPI (Linux x86_64 & macOS arm64/x86_64 abi3 CPython 3.9+ wheels)
 pip install pipesql-rs
 
 # Or download prebuilt CLI archives from GitHub Releases:
-# https://github.com/david-engelmann/pipesql-rs/releases/tag/v0.1.0
+# https://github.com/david-engelmann/pipesql-rs/releases/tag/v0.2.0
 
 # Or build from source inside a cloned repository
 cargo install --path crates/pipesql-cli
@@ -54,8 +56,9 @@ Validate a query for Databricks compatibility, compile it to standard SQL, and r
 # 1. Validate against Databricks SQL rules (default dialect: databricks)
 pipesql check -e "FROM events |> WHERE status = 'DENY' |> AGGREGATE COUNT(*) AS denials GROUP BY agent_id"
 
-# 2. Catch GoogleSQL-only syntax before sending to Databricks
+# 2. Catch GoogleSQL-only syntax before sending to Databricks (or auto-rewrite with --fix)
 pipesql check --dialect databricks -e "FROM events |> RENAME status AS decision"
+pipesql check --dialect databricks --fix -e "FROM events |> RENAME status AS decision"
 
 # 3. Compile Pipe SQL into standard SQL (datafusion | duckdb | ansi)
 pipesql compile --dialect datafusion -e "FROM events |> WHERE status = 'DENY' |> DROP ts_epoch"
@@ -65,11 +68,14 @@ pipesql run --table events=tests/fixtures/data/events.parquet \
   --format table \
   -e "FROM events |> WHERE status = 'DENY' |> AGGREGATE COUNT(*) AS denials GROUP BY agent_id |> ORDER BY denials DESC"
 
-# 5. Format Pipe SQL deterministically (or verify in CI with --check)
+# 5. Format Pipe SQL scripts deterministically (or verify in CI with --check)
 pipesql fmt --check tests/fixtures/queries/core_pipes.sql
 
 # 6. Verify compatibility offline against 122 scrubbed live Databricks fixtures
 pipesql diff --fixtures tests/differential/databricks_live --dialect databricks --strict-column-order
+
+# 7. Launch the built-in stdio Language Server Protocol (LSP) server for editors
+pipesql lsp --dialect databricks
 ```
 
 Sample output from a fresh-clone run (`pipesql compile`, `pipesql run`, and `pipesql diff`):
@@ -111,7 +117,11 @@ import pipesql
 # Validate Pipe SQL for Databricks compatibility (raises ValueError on violation)
 pipesql.check("FROM events |> WHERE status = 'DENY'", dialect="databricks")
 
-# Format Pipe SQL deterministically
+# Auto-rewrite GoogleSQL-only pipe operators for Databricks
+rewritten = pipesql.rewrite("FROM events |> RENAME status AS decision")
+print(rewritten, end="")
+
+# Format Pipe SQL deterministically (supports multi-statement scripts)
 formatted = pipesql.format_sql("from events |> where status='DENY' |> select agent_id")
 print(formatted, end="")
 
@@ -123,6 +133,13 @@ sql = pipesql.compile(
     pretty=True,
 )
 print(sql)
+
+# Inspect pipe stages, compiled SQL, and optional DataFusion plans
+info = pipesql.explain(
+    "FROM events |> WHERE status = 'DENY' |> LIMIT 3",
+    tables={"events": "tests/fixtures/data/events.parquet"},
+)
+print(info["stage_count"], info["stages"])
 
 # Execute locally over Parquet or Delta Lake tables and return list[dict]
 rows = pipesql.run(
@@ -137,6 +154,9 @@ Sample output from a fresh-clone Python run:
 
 ```text
 FROM events
+|> EXTEND status AS decision
+|> DROP status
+FROM events
 |> WHERE status = 'DENY'
 |> SELECT agent_id
 WITH __pipe_0 AS (
@@ -146,6 +166,7 @@ __pipe_1 AS (
   SELECT * FROM __pipe_0 AS events WHERE status = 'DENY'
 )
 SELECT * REPLACE (latency_ms * 2 AS latency_ms) FROM __pipe_1 AS events
+2 ['WHERE', 'LIMIT']
 [{'agent_id': 'a2', 'denials': 3}, {'agent_id': 'a1', 'denials': 2}, {'agent_id': 'a3', 'denials': 1}, {'agent_id': 'a4', 'denials': 1}]
 ```
 
@@ -172,7 +193,7 @@ Use [`.pre-commit-hooks.yaml`](.pre-commit-hooks.yaml) in downstream repositorie
 ```yaml
 repos:
   - repo: https://github.com/david-engelmann/pipesql-rs
-    rev: v0.1.0
+    rev: v0.2.0
     hooks:
       - id: pipesql-check
       - id: pipesql-fmt
@@ -206,15 +227,15 @@ All **122/122** fixtures captured from a Databricks Serverless SQL Warehouse pas
 | `\|> DISTINCT` | **Rejected** | Yes | Yes | Databricks rewrite: `\|> SELECT DISTINCT *` |
 | `\|> RENAME <old [AS] new>` | **Rejected** | Yes | Yes | Databricks rewrite: `\|> EXTEND old AS new \|> DROP old` |
 | `\|> WINDOW <expr OVER (...) AS alias>` | **Rejected** | Yes | Yes | Databricks rewrite: `\|> EXTEND <expr> OVER (...) AS alias` |
-| `\|> PIVOT (<agg> FOR <col> IN (...))` | Yes | Yes | Conditional agg / native | DataFusion lowering requires preceding `SELECT` |
+| `\|> PIVOT (<agg> FOR <col> IN (...))` | Yes | Yes | Conditional agg / native | Schema-aware in DataFusion when tables are registered |
 | `\|> UNPIVOT ([INCLUDE\|EXCLUDE NULLS] <val> FOR <name> IN (...))` | Yes | Yes | `UNION ALL` / native | Supported across all dialects |
 | `\|> TABLESAMPLE (<amt> PERCENT\|ROWS) [REPEATABLE (seed)]` | Yes | Yes | `random()` / native | Approximate sampling in DataFusion |
 | `\|> CALL <tvf(args)> [AS alias]` | Yes | Yes | Dialect TVF syntax | Local runner executes registered DataFusion tables/TVFs |
 
 ## Known Limitations
 
-- **GoogleSQL-only operators under `--dialect databricks`:** Databricks SQL rejects `|> DISTINCT`, `|> RENAME`, `|> WINDOW`, and multi-branch `|> UNION/INTERSECT/EXCEPT (a), (b)` with `PARSE_SYNTAX_ERROR` (`42601`). Under the default `databricks` dialect, `pipesql` rejects these with `miette` rewrite hints; pass `--dialect googlesql` if targeting GoogleSQL.
-- **`|> PIVOT` in DataFusion lowering:** `datafusion` lowering of `PIVOT` requires a preceding `|> SELECT <group_cols>, <pivot_col>, <val_col>` stage (for example, `FROM t |> SELECT ... |> PIVOT (...)`), matching Databricks single-aggregate alias naming and `NULL` empty `COUNT(*)` semantics; pivoting directly from `FROM t |> PIVOT (...)` emits native `PIVOT` SQL on `duckdb` and `ansi`.
+- **GoogleSQL-only operators under `--dialect databricks`:** Databricks SQL rejects `|> DISTINCT`, `|> RENAME`, `|> WINDOW`, and multi-branch `|> UNION/INTERSECT/EXCEPT (a), (b)` with `PARSE_SYNTAX_ERROR` (`42601`). Under the default `databricks` dialect, `pipesql` rejects these with `miette` rewrite hints—and can auto-rewrite them via `pipesql check --fix`, `pipesql.rewrite()`, or editor LSP quick fixes; pass `--dialect googlesql` if targeting GoogleSQL.
+- **`|> PIVOT` in DataFusion lowering:** Local execution (`pipesql run`, `pipesql explain`, `pipesql.run()`, `pipesql.explain()`) and `compile_with_schemas` introspect registered Parquet/CSV/JSON/Delta table schemas so `FROM t |> ... |> PIVOT (...)` executes directly without a preceding `|> SELECT`. In schema-less standalone `pipesql compile --dialect datafusion`, `PIVOT` still requires a preceding `|> SELECT <group_cols>, <pivot_col>, <val_col>` stage (whereas `duckdb` and `ansi` emit native `PIVOT`).
 - **`|> TABLESAMPLE` in DataFusion:** DataFusion has no built-in `TABLESAMPLE` SQL clause, so `datafusion` lowering rewrites `PERCENT` sampling via `random()` predicates (`0 PERCENT` and `100 PERCENT` are exact; intermediate percentages are approximate).
 - **Numeric literal division typing:** Databricks types expressions such as `latency_ms / 1000.0` as `DECIMAL`, whereas DataFusion produces `Float64`. `pipesql diff` checks compatible type families by default; pass `--strict-types` to enforce exact type names.
 - **Custom Databricks/Unity Catalog TVFs (`|> CALL`):** Compilation succeeds across dialects, while local DataFusion execution requires built-in functions or locally registered tables.
@@ -243,9 +264,9 @@ See [DATABRICKS_CAPTURE.md](DATABRICKS_CAPTURE.md) and [SECURITY.md](SECURITY.md
 
 ## Roadmap
 
-- **v0.1.0 (Current):** Zero-dependency `pipesql-core` compiler & formatter, `databricks` (default) and `googlesql` dialect validation, `datafusion` / `duckdb` / `ansi` lowering, local DataFusion + Delta Lake execution, CLI (`check`, `compile`, `run`, `fmt`, `explain`, `diff`), PEP 561 Python bindings (`pipesql-rs`), pre-commit hooks, and **122/122** verified offline conformance against live Databricks fixtures.
-- **v0.1.x (Release & Distribution):** Initial publish to crates.io (`pipesql-core`, `pipesql-exec`, `pipesql-cli`) and PyPI (`pipesql-rs`), enabling direct `cargo install pipesql-cli` and `pip install pipesql-rs` automated via OIDC Trusted Publishing on `v*` tags.
-- **v0.2.0 (Planned):** Schema-aware DataFusion `PIVOT` lowering (removing the requirement for a preceding `|> SELECT` stage), richer `CALL` table-valued function extensibility, dbt/SQLMesh pre-flight validation integrations, and editor/LSP diagnostics powered by `pipesql-core` spans.
+- **v0.1.0 (Shipped):** Zero-dependency `pipesql-core` compiler & formatter, `databricks` (default) and `googlesql` dialect validation, `datafusion` / `duckdb` / `ansi` lowering, local DataFusion + Delta Lake execution, CLI (`check`, `compile`, `run`, `fmt`, `explain`, `diff`), PEP 561 Python bindings (`pipesql-rs`), pre-commit hooks, and **122/122** verified offline conformance against live Databricks fixtures, published to crates.io and PyPI via OIDC Trusted Publishing.
+- **v0.2.0 (Current):** AST dialect auto-rewriter (`pipesql check --fix`, `pipesql.rewrite()`), schema-aware DataFusion `PIVOT` lowering (direct `FROM tbl |> ... |> PIVOT (...)` without a preceding `SELECT`), multi-statement `.sql` script support (`parse_script`, `format_script`, `check_script`, `rewrite_script`), built-in stdio Language Server (`pipesql lsp` with diagnostics, formatting, hover SQL preview, and quick fixes), Python `explain()` API, and `abi3-py39` universal Python 3.9+ wheels.
+- **v0.3.0 (Planned):** Richer `CALL` table-valued function extensibility, dbt / SQLMesh pre-flight validation plugins, VS Code extension wrapping `pipesql lsp`, and expanded Databricks Unity Catalog metadata integration.
 
 ## Documentation & License
 

@@ -11,6 +11,21 @@ pub fn validate(query: &Query, input: &str, dialect: PipeDialect) -> Result<(), 
     validate_query_databricks(query, input)
 }
 
+/// Validate every parsed [`Query`] in a script against `dialect`.
+pub fn validate_script(
+    queries: &[Query],
+    input: &str,
+    dialect: PipeDialect,
+) -> Result<(), CompileError> {
+    if dialect == PipeDialect::GoogleSql {
+        return Ok(());
+    }
+    for q in queries {
+        validate_query_databricks(q, input)?;
+    }
+    Ok(())
+}
+
 fn validate_query_databricks(query: &Query, input: &str) -> Result<(), CompileError> {
     for cte in &query.ctes {
         validate_query_databricks(&cte.query, input)?;

@@ -1,8 +1,8 @@
 //! PyO3 Python bindings for `pipesql-rs`.
 
 use pipesql_core::{
-    check as core_check, compile as core_compile, format_sql as core_format_sql, CompileOptions,
-    Dialect, PipeDialect,
+    check_script, compile as core_compile, format_script, rewrite_script, CompileOptions, Dialect,
+    PipeDialect,
 };
 use pipesql_exec::LocalEngine;
 use pyo3::exceptions::PyValueError;
@@ -32,12 +32,23 @@ fn parse_pipe_dialect(dialect: &str) -> PyResult<PipeDialect> {
     }
 }
 
-/// Validate a Pipe SQL string against `dialect` (`databricks` or `googlesql`).
+/// Validate a Pipe SQL query or script against `dialect` (`databricks` or `googlesql`).
 #[pyfunction]
 #[pyo3(signature = (sql, dialect = "databricks"))]
 fn check(sql: &str, dialect: &str) -> PyResult<()> {
     let source = parse_pipe_dialect(dialect)?;
-    core_check(sql, source).map_err(|e| PyValueError::new_err(e.to_string()))
+    check_script(sql, source).map_err(|e| PyValueError::new_err(e.to_string()))
+}
+
+/// Auto-rewrite GoogleSQL-only constructs (`DISTINCT`, `RENAME`, `WINDOW`, multi-branch set ops)
+/// into dialect-compatible Pipe SQL (`databricks` or `googlesql`).
+#[pyfunction]
+#[pyo3(signature = (sql, dialect = "databricks"))]
+fn rewrite(sql: &str, dialect: &str) -> PyResult<String> {
+    let target = parse_pipe_dialect(dialect)?;
+    let (rewritten, _count) =
+        rewrite_script(sql, target).map_err(|e| PyValueError::new_err(e.to_string()))?;
+    Ok(rewritten)
 }
 
 /// Compile a Pipe SQL string into standard SQL for `dialect` (`datafusion`, `duckdb`, or `ansi`).
@@ -57,10 +68,46 @@ fn compile(sql: &str, dialect: &str, pretty: bool, pipe_dialect: &str) -> PyResu
     .map_err(|e| PyValueError::new_err(e.to_string()))
 }
 
-/// Deterministically format a Pipe SQL query string.
+/// Deterministically format a Pipe SQL query or multi-statement script.
 #[pyfunction]
 fn format_sql(sql: &str) -> PyResult<String> {
-    core_format_sql(sql).map_err(|e| PyValueError::new_err(e.to_string()))
+    format_script(sql).map_err(|e| PyValueError::new_err(e.to_string()))
+}
+
+/// Inspect compiled DataFusion SQL, pipe stages, and optional logical/physical query plans.
+#[pyfunction]
+#[pyo3(signature = (sql, tables = None, dialect = "databricks"))]
+fn explain(
+    py: Python<'_>,
+    sql: &str,
+    tables: Option<HashMap<String, String>>,
+    dialect: &str,
+) -> PyResult<Py<PyAny>> {
+    let source = parse_pipe_dialect(dialect)?;
+    let sql_owned = sql.to_string();
+    let table_map = tables.unwrap_or_default();
+    let result = py.allow_threads(move || -> Result<pipesql_exec::ExplainResult, String> {
+        let rt = tokio::runtime::Runtime::new().map_err(|e| e.to_string())?;
+        rt.block_on(async move {
+            let mut engine = LocalEngine::new();
+            for (name, path) in table_map {
+                engine.register_table(name, path);
+            }
+            engine
+                .explain_with_dialect(&sql_owned, source)
+                .await
+                .map_err(|e| e.to_string())
+        })
+    });
+
+    let info = result.map_err(PyValueError::new_err)?;
+    let dict = PyDict::new(py);
+    dict.set_item("stage_count", info.stage_count)?;
+    dict.set_item("stages", info.stages)?;
+    dict.set_item("compiled_sql", info.compiled_sql)?;
+    dict.set_item("logical_plan", info.logical_plan)?;
+    dict.set_item("physical_plan", info.physical_plan)?;
+    Ok(dict.into_any().unbind())
 }
 
 /// Execute a Pipe SQL query locally over named Parquet, CSV, JSON, or Delta Lake tables.
@@ -138,8 +185,10 @@ fn json_to_py(py: Python<'_>, value: &Value) -> PyResult<Py<PyAny>> {
 #[pymodule]
 fn _pipesql(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(check, m)?)?;
+    m.add_function(wrap_pyfunction!(rewrite, m)?)?;
     m.add_function(wrap_pyfunction!(compile, m)?)?;
     m.add_function(wrap_pyfunction!(format_sql, m)?)?;
+    m.add_function(wrap_pyfunction!(explain, m)?)?;
     m.add_function(wrap_pyfunction!(run, m)?)?;
     Ok(())
 }

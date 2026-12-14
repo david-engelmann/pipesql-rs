@@ -1,4 +1,6 @@
-//! Core lexer, parser, AST, formatter, validator, and multi-dialect lowering for SQL Pipe Syntax (`|>`).
+//! Core lexer, parser, AST, formatter, validator, rewriter, and multi-dialect lowering for SQL Pipe Syntax (`|>`).
+
+use std::collections::BTreeMap;
 
 pub mod ast;
 pub mod error;
@@ -6,12 +8,14 @@ pub mod fmt;
 pub mod lexer;
 pub mod lower;
 pub mod parser;
+pub mod rewrite;
 pub mod validate;
 
 pub use ast::{Dialect, PipeDialect, PipeOp, PipeStage, Query};
 pub use error::{CompileError, ParseError};
-pub use fmt::{format_query, format_sql};
-pub use validate::validate;
+pub use fmt::{format_queries, format_query, format_script, format_sql};
+pub use rewrite::{rewrite_query, rewrite_script, rewrite_sql};
+pub use validate::{validate, validate_script};
 
 #[derive(Debug, Clone)]
 pub struct CompileOptions {
@@ -42,6 +46,12 @@ pub fn parse(input: &str) -> Result<Query, ParseError> {
     parser::parse_query(input, &tokens)
 }
 
+/// Parse a multi-statement Pipe SQL script separated by `;`.
+pub fn parse_script(input: &str) -> Result<Vec<Query>, ParseError> {
+    let tokens = lexer::tokenize(input)?;
+    parser::parse_script(input, &tokens)
+}
+
 /// Parse and validate a Pipe SQL source string against a [`PipeDialect`].
 ///
 /// ```
@@ -56,6 +66,12 @@ pub fn check(input: &str, dialect: PipeDialect) -> Result<(), CompileError> {
     validate::validate(&query, input, dialect)
 }
 
+/// Parse and validate every statement in a multi-statement Pipe SQL script against `dialect`.
+pub fn check_script(input: &str, dialect: PipeDialect) -> Result<(), CompileError> {
+    let queries = parse_script(input)?;
+    validate::validate_script(&queries, input, dialect)
+}
+
 /// Parse, validate, and lower a Pipe SQL source string into standard SQL for the chosen dialect.
 ///
 /// ```
@@ -68,9 +84,22 @@ pub fn check(input: &str, dialect: PipeDialect) -> Result<(), CompileError> {
 /// assert!(sql.contains("SELECT * EXCLUDE (ts_epoch)"));
 /// ```
 pub fn compile(input: &str, opts: &CompileOptions) -> Result<String, CompileError> {
+    let schemas = BTreeMap::new();
+    compile_with_schemas(input, opts, &schemas)
+}
+
+/// Parse, validate, and lower a Pipe SQL source string using optional known table column schemas.
+///
+/// When `schemas` supplies column lists for referenced tables, DataFusion `|> PIVOT (...)` lowering
+/// succeeds even without a preceding explicit `|> SELECT` stage.
+pub fn compile_with_schemas(
+    input: &str,
+    opts: &CompileOptions,
+    schemas: &BTreeMap<String, Vec<String>>,
+) -> Result<String, CompileError> {
     let query = parse(input)?;
     validate::validate(&query, input, opts.source_dialect)?;
-    lower::lower_query(&query, opts)
+    lower::lower_query_with_schemas(&query, opts, schemas)
 }
 
 #[cfg(test)]

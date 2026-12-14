@@ -396,5 +396,45 @@ fn validate_databricks_rejects_googlesql_only_operators_with_spans() {
             "missing code in: {msg}"
         );
         assert!(pipesql_core::check(bad_sql, PipeDialect::GoogleSql).is_ok());
+
+        let (rewritten, count) =
+            pipesql_core::rewrite_sql(bad_sql, PipeDialect::Databricks).expect("rewrite");
+        assert!(count > 0, "expected rewrite count > 0 for {bad_sql}");
+        assert!(
+            pipesql_core::check(&rewritten, PipeDialect::Databricks).is_ok(),
+            "rewritten SQL failed Databricks check:\n{rewritten}"
+        );
+        let (again, second_count) =
+            pipesql_core::rewrite_sql(&rewritten, PipeDialect::Databricks).expect("idempotent");
+        assert_eq!(second_count, 0);
+        assert_eq!(again, rewritten);
     }
+}
+
+#[test]
+fn compile_with_schemas_lowers_direct_pivot_in_datafusion() {
+    let mut schemas = std::collections::BTreeMap::new();
+    schemas.insert(
+        "orders".to_string(),
+        vec![
+            "order_id".to_string(),
+            "agent_id".to_string(),
+            "category".to_string(),
+            "amount".to_string(),
+        ],
+    );
+    let direct = "FROM orders |> WHERE amount > 0 |> DROP order_id |> PIVOT (SUM(amount) FOR category IN ('compute', 'gpu'))";
+    let compiled = pipesql_core::compile_with_schemas(
+        direct,
+        &CompileOptions {
+            dialect: Dialect::DataFusion,
+            source_dialect: PipeDialect::Databricks,
+            pretty: true,
+        },
+        &schemas,
+    )
+    .expect("compile direct pivot with schema");
+    assert!(compiled.contains("SUM(CASE WHEN category = 'compute' THEN amount END) AS \"compute\""));
+    assert!(compiled.contains("GROUP BY agent_id"));
+    assert!(!compiled.contains("GROUP BY order_id"));
 }

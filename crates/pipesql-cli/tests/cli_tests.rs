@@ -337,3 +337,274 @@ fn cli_supports_stdin_multi_file_fmt_and_diff_json() {
     assert_eq!(dbx_parsed["passed"], 122);
     assert_eq!(dbx_parsed["failed"], 0);
 }
+
+#[test]
+fn cli_check_fix_and_multi_statement_scripts() {
+    let fix_inline = Command::new(bin())
+        .args([
+            "check",
+            "--dialect",
+            "databricks",
+            "--fix",
+            "-e",
+            "FROM events |> RENAME a AS b",
+        ])
+        .output()
+        .expect("check --fix inline");
+    assert_eq!(fix_inline.status.code(), Some(0));
+    assert_eq!(
+        String::from_utf8_lossy(&fix_inline.stdout),
+        "FROM events\n|> EXTEND a AS b\n|> DROP a\n"
+    );
+
+    let tmp = TempDir::new().expect("tmp");
+    let fix_file = tmp.path().join("fix.sql");
+    std::fs::write(
+        &fix_file,
+        "FROM events |> RENAME a AS b;\nFROM events |> DISTINCT;\n",
+    )
+    .expect("write fix_file");
+
+    let check_before = Command::new(bin())
+        .args(["check", fix_file.to_str().expect("utf8")])
+        .output()
+        .expect("check before fix");
+    assert_eq!(check_before.status.code(), Some(1));
+
+    let fix_inplace = Command::new(bin())
+        .args(["check", "--fix", fix_file.to_str().expect("utf8")])
+        .output()
+        .expect("check --fix file");
+    assert_eq!(
+        fix_inplace.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&fix_inplace.stderr)
+    );
+
+    let check_after = Command::new(bin())
+        .args(["check", fix_file.to_str().expect("utf8")])
+        .output()
+        .expect("check after fix");
+    assert_eq!(check_after.status.code(), Some(0));
+
+    let fmt_check = Command::new(bin())
+        .args(["fmt", "--check", fix_file.to_str().expect("utf8")])
+        .output()
+        .expect("multi-statement fmt --check");
+    assert_eq!(
+        fmt_check.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&fmt_check.stderr)
+    );
+}
+
+fn frame_lsp(msg: &serde_json::Value) -> Vec<u8> {
+    let body = serde_json::to_string(msg).expect("serialize lsp");
+    format!("Content-Length: {}\r\n\r\n{}", body.len(), body).into_bytes()
+}
+
+fn read_lsp_frame<R: std::io::BufRead>(reader: &mut R) -> serde_json::Value {
+    let mut len: Option<usize> = None;
+    loop {
+        let mut line = String::new();
+        let n = reader.read_line(&mut line).expect("read header");
+        assert!(n > 0, "unexpected EOF waiting for LSP frame");
+        let trimmed = line.trim_end_matches(['\r', '\n']);
+        if trimmed.is_empty() {
+            break;
+        }
+        if let Some((k, v)) = trimmed.split_once(':') {
+            if k.trim().eq_ignore_ascii_case("Content-Length") {
+                len = Some(v.trim().parse().expect("valid Content-Length"));
+            }
+        }
+    }
+    let size = len.expect("Content-Length present");
+    let mut buf = vec![0u8; size];
+    reader.read_exact(&mut buf).expect("read body");
+    serde_json::from_slice(&buf).expect("valid json body")
+}
+
+#[test]
+fn cli_lsp_stdio_roundtrip() {
+    use serde_json::json;
+    use std::io::{BufReader, Write};
+    use std::process::Stdio;
+
+    let mut child = Command::new(bin())
+        .args(["lsp", "--dialect", "databricks"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("spawn pipesql lsp");
+
+    let mut stdin = child.stdin.take().expect("stdin");
+    let mut stdout = BufReader::new(child.stdout.take().expect("stdout"));
+
+    let uri = "file:///tmp/query.sql";
+    let bad_sql = "from events |> rename a as b";
+    let valid_sql = "from events |> where status = 'DENY'";
+
+    stdin
+        .write_all(&frame_lsp(&json!({
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "initialize",
+            "params": {}
+        })))
+        .expect("write initialize");
+    stdin
+        .write_all(&frame_lsp(&json!({
+            "jsonrpc": "2.0",
+            "method": "initialized",
+            "params": {}
+        })))
+        .expect("write initialized");
+    stdin
+        .write_all(&frame_lsp(&json!({
+            "jsonrpc": "2.0",
+            "method": "textDocument/didOpen",
+            "params": {
+                "textDocument": {
+                    "uri": uri,
+                    "languageId": "sql",
+                    "version": 1,
+                    "text": bad_sql
+                }
+            }
+        })))
+        .expect("write didOpen");
+    stdin
+        .write_all(&frame_lsp(&json!({
+            "jsonrpc": "2.0",
+            "id": 2,
+            "method": "textDocument/codeAction",
+            "params": {
+                "textDocument": { "uri": uri },
+                "range": { "start": { "line": 0, "character": 0 }, "end": { "line": 0, "character": 10 } },
+                "context": { "diagnostics": [] }
+            }
+        })))
+        .expect("write codeAction");
+    stdin
+        .write_all(&frame_lsp(&json!({
+            "jsonrpc": "2.0",
+            "method": "textDocument/didChange",
+            "params": {
+                "textDocument": { "uri": uri, "version": 2 },
+                "contentChanges": [{ "text": valid_sql }]
+            }
+        })))
+        .expect("write didChange");
+    stdin
+        .write_all(&frame_lsp(&json!({
+            "jsonrpc": "2.0",
+            "id": 3,
+            "method": "textDocument/formatting",
+            "params": {
+                "textDocument": { "uri": uri },
+                "options": { "tabSize": 2, "insertSpaces": true }
+            }
+        })))
+        .expect("write formatting");
+    stdin
+        .write_all(&frame_lsp(&json!({
+            "jsonrpc": "2.0",
+            "id": 4,
+            "method": "textDocument/hover",
+            "params": {
+                "textDocument": { "uri": uri },
+                "position": { "line": 0, "character": 5 }
+            }
+        })))
+        .expect("write hover");
+    stdin
+        .write_all(&frame_lsp(&json!({
+            "jsonrpc": "2.0",
+            "id": 5,
+            "method": "shutdown"
+        })))
+        .expect("write shutdown");
+    stdin
+        .write_all(&frame_lsp(&json!({
+            "jsonrpc": "2.0",
+            "method": "exit"
+        })))
+        .expect("write exit");
+    stdin.flush().expect("flush stdin");
+    drop(stdin);
+
+    let init_resp = read_lsp_frame(&mut stdout);
+    assert_eq!(init_resp["id"], 1);
+    assert_eq!(
+        init_resp["result"]["capabilities"]["documentFormattingProvider"],
+        true
+    );
+    assert_eq!(
+        init_resp["result"]["capabilities"]["codeActionProvider"],
+        true
+    );
+    assert_eq!(init_resp["result"]["capabilities"]["hoverProvider"], true);
+
+    let diag_notif = read_lsp_frame(&mut stdout);
+    assert_eq!(diag_notif["method"], "textDocument/publishDiagnostics");
+    let diags = diag_notif["params"]["diagnostics"]
+        .as_array()
+        .expect("diags");
+    assert_eq!(diags.len(), 1);
+    assert!(diags[0]["message"]
+        .as_str()
+        .expect("msg")
+        .contains("RENAME"));
+
+    let action_resp = read_lsp_frame(&mut stdout);
+    assert_eq!(action_resp["id"], 2);
+    let actions = action_resp["result"].as_array().expect("actions");
+    assert_eq!(actions.len(), 1);
+    assert_eq!(actions[0]["kind"], "quickfix");
+    let rewritten_text = actions[0]["edit"]["changes"][uri][0]["newText"]
+        .as_str()
+        .expect("newText");
+    assert!(rewritten_text.contains("|> EXTEND a AS b"));
+    assert!(rewritten_text.contains("|> DROP a"));
+
+    let clear_diag_notif = read_lsp_frame(&mut stdout);
+    assert_eq!(
+        clear_diag_notif["method"],
+        "textDocument/publishDiagnostics"
+    );
+    assert_eq!(
+        clear_diag_notif["params"]["diagnostics"]
+            .as_array()
+            .expect("empty diags")
+            .len(),
+        0
+    );
+
+    let fmt_resp = read_lsp_frame(&mut stdout);
+    assert_eq!(fmt_resp["id"], 3);
+    assert_eq!(
+        fmt_resp["result"][0]["newText"]
+            .as_str()
+            .expect("formatted"),
+        "FROM events\n|> WHERE status = 'DENY'\n"
+    );
+
+    let hover_resp = read_lsp_frame(&mut stdout);
+    assert_eq!(hover_resp["id"], 4);
+    let hover_md = hover_resp["result"]["contents"]["value"]
+        .as_str()
+        .expect("hover md");
+    assert!(hover_md.contains("Compiled SQL"));
+    assert!(hover_md.contains("SELECT * FROM __pipe_0 AS events WHERE status = 'DENY'"));
+
+    let shutdown_resp = read_lsp_frame(&mut stdout);
+    assert_eq!(shutdown_resp["id"], 5);
+    assert!(shutdown_resp["result"].is_null());
+
+    let status = child.wait().expect("wait lsp");
+    assert_eq!(status.code(), Some(0));
+}

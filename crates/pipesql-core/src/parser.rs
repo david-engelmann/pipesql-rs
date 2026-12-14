@@ -16,6 +16,12 @@ pub fn parse_query(input: &str, tokens: &[Token]) -> Result<Query, ParseError> {
     Ok(query)
 }
 
+/// Parse a tokenized multi-statement SQL Pipe Syntax script into a list of [`Query`] ASTs.
+pub fn parse_script(input: &str, tokens: &[Token]) -> Result<Vec<Query>, ParseError> {
+    let mut parser = Parser::new(input, tokens);
+    parser.parse_script_top()
+}
+
 struct Parser<'a> {
     src: &'a str,
     tokens: &'a [Token],
@@ -182,6 +188,49 @@ impl<'a> Parser<'a> {
             ));
         }
         Ok(query)
+    }
+
+    fn parse_script_top(&mut self) -> Result<Vec<Query>, ParseError> {
+        let mut queries: Vec<Query> = Vec::new();
+        loop {
+            while matches!(self.peek().map(|t| &t.kind), Some(TokenKind::Semicolon)) {
+                self.next();
+            }
+            if self.peek().is_none() {
+                if let Some(last) = queries.last_mut() {
+                    last.trailing_comments.extend(self.collect_comments());
+                }
+                break;
+            }
+            let mut query = self.parse_query_inner(false)?;
+            if matches!(self.peek().map(|t| &t.kind), Some(TokenKind::Semicolon)) {
+                if let Some(s) = self.next() {
+                    query.span = query.span.merge(s.span);
+                }
+                query.trailing_semicolon = true;
+                queries.push(query);
+            } else {
+                query.trailing_comments.extend(self.collect_comments());
+                if let Some(tok) = self.peek() {
+                    return Err(ParseError::unexpected_token(
+                        self.src,
+                        tok.span,
+                        "end of query, `;`, or `|>`",
+                        format!("`{}`", tok.kind.display_text()),
+                        Some(
+                            "Ensure statements are separated with `;` and pipe stages use `|>`."
+                                .to_string(),
+                        ),
+                    ));
+                }
+                queries.push(query);
+                break;
+            }
+        }
+        if queries.is_empty() {
+            return Err(ParseError::EmptyInput);
+        }
+        Ok(queries)
     }
 
     fn parse_query_inner(&mut self, stop_at_pipe_in_setop: bool) -> Result<Query, ParseError> {

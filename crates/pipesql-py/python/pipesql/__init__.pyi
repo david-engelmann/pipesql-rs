@@ -1,10 +1,23 @@
-from typing import Any, Literal
+from typing import Any, Literal, TypedDict
 
 TargetDialect = Literal["datafusion", "duckdb", "ansi"]
 PipeDialect = Literal["databricks", "googlesql"]
 
+
+class ExplainResult(TypedDict):
+    stage_count: int
+    stages: list[str]
+    compiled_sql: str
+    logical_plan: str | None
+    physical_plan: str | None
+
+
 def check(sql: str, dialect: PipeDialect = "databricks") -> None:
     """Validate Pipe SQL syntax and dialect compatibility without lowering."""
+    ...
+
+def rewrite(sql: str, dialect: PipeDialect = "databricks") -> str:
+    """Rewrite GoogleSQL-only constructs (`DISTINCT`, `RENAME`, `WINDOW`, multi-branch set ops) into dialect-compatible Pipe SQL."""
     ...
 
 def compile(
@@ -17,7 +30,15 @@ def compile(
     ...
 
 def format_sql(sql: str) -> str:
-    """Format a Pipe SQL query deterministically while preserving comments."""
+    """Format a Pipe SQL query or multi-statement script deterministically while preserving comments."""
+    ...
+
+def explain(
+    sql: str,
+    tables: dict[str, str] | None = None,
+    dialect: PipeDialect = "databricks",
+) -> ExplainResult:
+    """Inspect compiled DataFusion SQL, pipeline stages, and optional logical/physical query plans."""
     ...
 
 def run(

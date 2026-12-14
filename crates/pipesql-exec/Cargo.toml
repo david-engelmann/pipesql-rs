@@ -12,7 +12,7 @@ keywords = ["sql", "datafusion", "deltalake", "pipe-syntax"]
 categories = ["database"]
 
 [dependencies]
-pipesql-core = { version = "0.1.0", path = "../pipesql-core" }
+pipesql-core = { version = "0.2.0", path = "../pipesql-core" }
 thiserror.workspace = true
 miette.workspace = true
 tokio.workspace = true

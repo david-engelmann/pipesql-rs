@@ -1,5 +1,9 @@
+mod lsp;
+
 use clap::{Parser, Subcommand, ValueEnum};
-use pipesql_core::{check, compile, format_sql, CompileOptions, Dialect, PipeDialect};
+use pipesql_core::{
+    check_script, compile, format_script, rewrite_script, CompileOptions, Dialect, PipeDialect,
+};
 use pipesql_exec::diff::{run_diff_suite_with_options, DiffOptions};
 use pipesql_exec::LocalEngine;
 use std::io::{IsTerminal, Read};
@@ -64,6 +68,9 @@ enum Commands {
         /// Source pipe SQL dialect to validate against (`databricks` or `googlesql`).
         #[arg(long, value_enum, default_value_t = CliPipeDialect::Databricks)]
         dialect: CliPipeDialect,
+        /// Automatically rewrite dialect-incompatible pipe operators (e.g. GoogleSQL -> Databricks).
+        #[arg(long)]
+        fix: bool,
         /// Inline Pipe SQL query string to validate.
         #[arg(short = 'e', long)]
         expr: Option<String>,
@@ -150,6 +157,12 @@ enum Commands {
         #[arg(long)]
         markdown_report: Option<PathBuf>,
     },
+    /// Start the built-in stdio Language Server Protocol (LSP) server for editors.
+    Lsp {
+        /// Source pipe SQL dialect (`databricks` or `googlesql`).
+        #[arg(long, value_enum, default_value_t = CliPipeDialect::Databricks)]
+        dialect: CliPipeDialect,
+    },
 }
 
 enum CliError {
@@ -233,12 +246,21 @@ async fn run() -> Result<ExitCode, CliError> {
     match cli.command {
         Commands::Check {
             dialect,
+            fix,
             expr,
             files,
         } => {
             let pipe_dialect: PipeDialect = dialect.into();
             if let Some(sql) = expr {
-                check(&sql, pipe_dialect).map_err(|e| CliError::Validation(e.into()))?;
+                if fix {
+                    let (fixed, _) = rewrite_script(&sql, pipe_dialect)
+                        .map_err(|e| CliError::Validation(e.into()))?;
+                    check_script(&fixed, pipe_dialect)
+                        .map_err(|e| CliError::Validation(e.into()))?;
+                    print!("{fixed}");
+                } else {
+                    check_script(&sql, pipe_dialect).map_err(|e| CliError::Validation(e.into()))?;
+                }
                 return Ok(ExitCode::SUCCESS);
             }
             let is_stdin_mode =
@@ -250,7 +272,15 @@ async fn run() -> Result<ExitCode, CliError> {
                     )));
                 }
                 let sql = read_stdin()?;
-                check(&sql, pipe_dialect).map_err(|e| CliError::Validation(e.into()))?;
+                if fix {
+                    let (fixed, _) = rewrite_script(&sql, pipe_dialect)
+                        .map_err(|e| CliError::Validation(e.into()))?;
+                    check_script(&fixed, pipe_dialect)
+                        .map_err(|e| CliError::Validation(e.into()))?;
+                    print!("{fixed}");
+                } else {
+                    check_script(&sql, pipe_dialect).map_err(|e| CliError::Validation(e.into()))?;
+                }
             } else {
                 let mut failed = false;
                 for file in &files {
@@ -260,7 +290,31 @@ async fn run() -> Result<ExitCode, CliError> {
                             file.display()
                         ))
                     })?;
-                    if let Err(err) = check(&sql, pipe_dialect) {
+                    if fix {
+                        let outcome = rewrite_script(&sql, pipe_dialect)
+                            .map_err(miette::Report::new)
+                            .and_then(|(fixed, _)| {
+                                check_script(&fixed, pipe_dialect)
+                                    .map(|()| fixed)
+                                    .map_err(miette::Report::new)
+                            });
+                        match outcome {
+                            Ok(fixed) => {
+                                if fixed != sql {
+                                    std::fs::write(file, &fixed).map_err(|e| {
+                                        CliError::UsageOrIo(miette::miette!(
+                                            "failed to write {}: {e}",
+                                            file.display()
+                                        ))
+                                    })?;
+                                }
+                            }
+                            Err(report) => {
+                                eprintln!("error in {}:\n{report:?}", file.display());
+                                failed = true;
+                            }
+                        }
+                    } else if let Err(err) = check_script(&sql, pipe_dialect) {
                         let report = miette::Report::new(err);
                         eprintln!("error in {}:\n{report:?}", file.display());
                         failed = true;
@@ -333,7 +387,7 @@ async fn run() -> Result<ExitCode, CliError> {
                 }
                 let original = read_stdin()?;
                 let formatted =
-                    format_sql(&original).map_err(|e| CliError::Validation(e.into()))?;
+                    format_script(&original).map_err(|e| CliError::Validation(e.into()))?;
                 if check_only {
                     if original != formatted {
                         eprintln!("<stdin> is not formatted");
@@ -352,7 +406,7 @@ async fn run() -> Result<ExitCode, CliError> {
                         ))
                     })?;
                     let formatted =
-                        format_sql(&original).map_err(|e| CliError::Validation(e.into()))?;
+                        format_script(&original).map_err(|e| CliError::Validation(e.into()))?;
                     if check_only {
                         if original != formatted {
                             eprintln!("{} is not formatted", file.display());
@@ -458,6 +512,14 @@ async fn run() -> Result<ExitCode, CliError> {
             if report.failed > 0 || report.total == 0 {
                 return Ok(ExitCode::from(1));
             }
+        }
+        Commands::Lsp { dialect } => {
+            let code = lsp::run_stdio_lsp(dialect.into());
+            return Ok(if code == 0 {
+                ExitCode::SUCCESS
+            } else {
+                ExitCode::from(1)
+            });
         }
     }
     Ok(ExitCode::SUCCESS)

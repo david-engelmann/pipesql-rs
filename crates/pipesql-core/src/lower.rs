@@ -151,7 +151,16 @@ fn lower_query_with_counter(
 
                 let sql = if i < stages.len() {
                     match &stages[i].op {
-                        PipeOp::Select { distinct, items } => {
+                        // Preserve `SELECT` as its own stage when followed by `PIVOT` in DataFusion
+                        // so the `(SELECT, PIVOT)` fusion can rewrite it to conditional aggregation.
+                        PipeOp::Select { distinct, items }
+                            if !(dialect == Dialect::DataFusion
+                                && !*distinct
+                                && matches!(
+                                    stages.get(i + 1).map(|s| &s.op),
+                                    Some(PipeOp::Pivot { .. })
+                                )) =>
+                        {
                             i += 1;
                             let proj_sql = lower_select_items(items, opts, counter)?;
                             let kw = if *distinct {

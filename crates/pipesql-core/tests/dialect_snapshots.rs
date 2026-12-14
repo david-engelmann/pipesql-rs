@@ -365,6 +365,17 @@ fn snapshot_pivot_and_unpivot_dialects() {
     assert!(df_unpivot.contains("UNION ALL"));
     let ansi_unpivot = compile_for(unpivot_sql, Dialect::Ansi);
     assert!(ansi_unpivot.contains("UNPIVOT (val FOR metric_name IN (score, retries))"));
+
+    let join_pivot_sql = "FROM aa |> LEFT JOIN other_tbl ON other_tbl.id = a_ |> SELECT g, k, v |> PIVOT (SUM(v) FOR k IN ('x', 'y'))";
+    let df_join_pivot = compile_for(join_pivot_sql, Dialect::DataFusion);
+    assert!(df_join_pivot.contains("LEFT JOIN other_tbl ON other_tbl.id = a_"));
+    assert!(df_join_pivot.contains("SUM(CASE WHEN k = 'x' THEN v END) AS \"x\""));
+    assert!(
+        compile_for(join_pivot_sql, Dialect::DuckDb).contains("PIVOT (SUM(v) FOR k IN ('x', 'y'))")
+    );
+    assert!(
+        compile_for(join_pivot_sql, Dialect::Ansi).contains("PIVOT (SUM(v) FOR k IN ('x', 'y'))")
+    );
 }
 
 #[test]

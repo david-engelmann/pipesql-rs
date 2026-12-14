@@ -1,0 +1,32 @@
+{
+  "manifest": {
+    "schema": {
+      "columns": [
+        {
+          "name": "event_id",
+          "type_name": "LONG"
+        },
+        {
+          "name": "latency_ms",
+          "type_name": "LONG"
+        }
+      ]
+    }
+  },
+  "result": {
+    "data_array": [
+      [
+        "1",
+        "120"
+      ],
+      [
+        "4",
+        "200"
+      ],
+      [
+        "11",
+        "150"
+      ]
+    ]
+  }
+}

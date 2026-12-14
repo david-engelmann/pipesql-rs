@@ -1,0 +1,11 @@
+{
+  "tables": {
+    "agents": "../fixtures/data/agents.parquet",
+    "events": "../fixtures/data/events.parquet"
+  },
+  "order_sensitive": true,
+  "columns": ["cnt"],
+  "rows": [
+    { "cnt": 4 }
+  ]
+}

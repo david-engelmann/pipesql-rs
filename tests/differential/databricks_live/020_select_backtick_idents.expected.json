@@ -1,0 +1,48 @@
+{
+  "manifest": {
+    "schema": {
+      "columns": [
+        {
+          "name": "id_col",
+          "type_name": "LONG"
+        },
+        {
+          "name": "agent_id",
+          "type_name": "STRING"
+        }
+      ]
+    }
+  },
+  "result": {
+    "data_array": [
+      [
+        "1",
+        "a1"
+      ],
+      [
+        "3",
+        "a2"
+      ],
+      [
+        "4",
+        "a2"
+      ],
+      [
+        "6",
+        "a1"
+      ],
+      [
+        "8",
+        "a3"
+      ],
+      [
+        "9",
+        "a4"
+      ],
+      [
+        "11",
+        "a2"
+      ]
+    ]
+  }
+}

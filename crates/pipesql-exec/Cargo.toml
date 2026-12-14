@@ -1,0 +1,26 @@
+[package]
+name = "pipesql-exec"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+readme = "../../README.md"
+documentation = "https://docs.rs/pipesql-exec"
+description = "Embedded Apache DataFusion and Delta Lake local query runner for Pipe SQL"
+keywords = ["sql", "datafusion", "deltalake", "pipe-syntax"]
+categories = ["database"]
+
+[dependencies]
+pipesql-core = { version = "0.1.0", path = "../pipesql-core" }
+thiserror.workspace = true
+miette.workspace = true
+tokio.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+datafusion = "55"
+deltalake = { version = "1.1", features = ["datafusion"] }
+url = "2"
+
+[dev-dependencies]
+tempfile = "3"

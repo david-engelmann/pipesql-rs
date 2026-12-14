@@ -1,0 +1,84 @@
+{
+  "manifest": {
+    "schema": {
+      "columns": [
+        {
+          "name": "event_id",
+          "type_name": "LONG"
+        },
+        {
+          "name": "agent_id",
+          "type_name": "STRING"
+        },
+        {
+          "name": "status",
+          "type_name": "STRING"
+        },
+        {
+          "name": "latency_ms",
+          "type_name": "LONG"
+        },
+        {
+          "name": "region",
+          "type_name": "STRING"
+        },
+        {
+          "name": "ts_epoch",
+          "type_name": "LONG"
+        }
+      ]
+    }
+  },
+  "result": {
+    "data_array": [
+      [
+        "1",
+        "a1",
+        "DENY",
+        "120",
+        "us-east",
+        "1700000100"
+      ],
+      [
+        "3",
+        "a2",
+        "DENY",
+        "80",
+        "us-west",
+        "1700000300"
+      ],
+      [
+        "6",
+        "a1",
+        "DENY",
+        "60",
+        "us-east",
+        "1700000600"
+      ],
+      [
+        "8",
+        "a3",
+        "DENY",
+        "90",
+        "eu-west",
+        "1700000800"
+      ],
+      [
+        "9",
+        "a4",
+        "DENY",
+        "40",
+        "ap-south",
+        "1700000900"
+      ],
+      [
+        "12",
+        "a3",
+        "ALLOW",
+        "45",
+        "eu-west",
+        "1700001200"
+      ]
+    ]
+  }
+}

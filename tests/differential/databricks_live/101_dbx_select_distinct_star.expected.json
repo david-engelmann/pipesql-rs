@@ -1,0 +1,48 @@
+{
+  "manifest": {
+    "schema": {
+      "columns": [
+        {
+          "name": "region",
+          "type_name": "STRING"
+        },
+        {
+          "name": "status",
+          "type_name": "STRING"
+        }
+      ]
+    }
+  },
+  "result": {
+    "data_array": [
+      [
+        "ap-south",
+        "DENY"
+      ],
+      [
+        "eu-west",
+        "ALLOW"
+      ],
+      [
+        "eu-west",
+        "DENY"
+      ],
+      [
+        "us-east",
+        "ALLOW"
+      ],
+      [
+        "us-east",
+        "DENY"
+      ],
+      [
+        "us-west",
+        "ALLOW"
+      ],
+      [
+        "us-west",
+        "DENY"
+      ]
+    ]
+  }
+}

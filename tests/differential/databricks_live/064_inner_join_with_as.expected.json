@@ -1,0 +1,69 @@
+{
+  "manifest": {
+    "schema": {
+      "columns": [
+        {
+          "name": "event_id",
+          "type_name": "LONG"
+        },
+        {
+          "name": "team",
+          "type_name": "STRING"
+        },
+        {
+          "name": "status",
+          "type_name": "STRING"
+        }
+      ]
+    }
+  },
+  "result": {
+    "data_array": [
+      [
+        "1",
+        "sec",
+        "DENY"
+      ],
+      [
+        "2",
+        "sec",
+        "ALLOW"
+      ],
+      [
+        "3",
+        "sec",
+        "DENY"
+      ],
+      [
+        "4",
+        "sec",
+        "DENY"
+      ],
+      [
+        "6",
+        "sec",
+        "DENY"
+      ],
+      [
+        "7",
+        "sec",
+        "ALLOW"
+      ],
+      [
+        "9",
+        "ops",
+        "DENY"
+      ],
+      [
+        "10",
+        "sec",
+        "ALLOW"
+      ],
+      [
+        "11",
+        "sec",
+        "DENY"
+      ]
+    ]
+  }
+}

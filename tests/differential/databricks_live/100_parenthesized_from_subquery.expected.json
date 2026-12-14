@@ -1,0 +1,32 @@
+{
+  "manifest": {
+    "schema": {
+      "columns": [
+        {
+          "name": "agent_id",
+          "type_name": "STRING"
+        },
+        {
+          "name": "slow_denials",
+          "type_name": "LONG"
+        }
+      ]
+    }
+  },
+  "result": {
+    "data_array": [
+      [
+        "a1",
+        "1"
+      ],
+      [
+        "a2",
+        "3"
+      ],
+      [
+        "a3",
+        "1"
+      ]
+    ]
+  }
+}

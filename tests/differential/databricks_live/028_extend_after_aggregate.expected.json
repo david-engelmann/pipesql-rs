@@ -1,0 +1,52 @@
+{
+  "manifest": {
+    "schema": {
+      "columns": [
+        {
+          "name": "agent_id",
+          "type_name": "STRING"
+        },
+        {
+          "name": "sum_amt",
+          "type_name": "DOUBLE"
+        },
+        {
+          "name": "cnt",
+          "type_name": "LONG"
+        },
+        {
+          "name": "avg_amt",
+          "type_name": "DOUBLE"
+        }
+      ]
+    }
+  },
+  "result": {
+    "data_array": [
+      [
+        "a1",
+        "80.0",
+        "3",
+        "26.666666666666668"
+      ],
+      [
+        "a2",
+        "45.0",
+        "2",
+        "22.5"
+      ],
+      [
+        "a3",
+        "140.0",
+        "2",
+        "70.0"
+      ],
+      [
+        "a4",
+        "60.0",
+        "1",
+        "60.0"
+      ]
+    ]
+  }
+}

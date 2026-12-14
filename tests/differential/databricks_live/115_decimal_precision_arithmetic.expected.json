@@ -1,0 +1,58 @@
+{
+  "manifest": {
+    "schema": {
+      "columns": [
+        {
+          "name": "id",
+          "type_name": "LONG"
+        },
+        {
+          "name": "price",
+          "type_name": "DECIMAL"
+        },
+        {
+          "name": "qty",
+          "type_name": "LONG"
+        },
+        {
+          "name": "line_total",
+          "type_name": "DECIMAL"
+        }
+      ]
+    }
+  },
+  "result": {
+    "data_array": [
+      [
+        "1",
+        "10.50",
+        "2",
+        "21.00"
+      ],
+      [
+        "2",
+        "25.00",
+        "1",
+        "25.00"
+      ],
+      [
+        "3",
+        "5.25",
+        "4",
+        "21.00"
+      ],
+      [
+        "4",
+        "100.00",
+        "1",
+        "100.00"
+      ],
+      [
+        "5",
+        "7.50",
+        "3",
+        "22.50"
+      ]
+    ]
+  }
+}

@@ -1,0 +1,132 @@
+{
+  "manifest": {
+    "schema": {
+      "columns": [
+        {
+          "name": "event_id",
+          "type_name": "LONG"
+        },
+        {
+          "name": "agent_id",
+          "type_name": "STRING"
+        },
+        {
+          "name": "status",
+          "type_name": "STRING"
+        },
+        {
+          "name": "latency_ms",
+          "type_name": "LONG"
+        },
+        {
+          "name": "region",
+          "type_name": "STRING"
+        },
+        {
+          "name": "ts_epoch",
+          "type_name": "LONG"
+        }
+      ]
+    }
+  },
+  "result": {
+    "data_array": [
+      [
+        "12",
+        "a3",
+        "ALLOW",
+        "45",
+        "eu-west",
+        "1700001200"
+      ],
+      [
+        "5",
+        "a3",
+        "ALLOW",
+        "30",
+        "eu-west",
+        "1700000500"
+      ],
+      [
+        "7",
+        "a2",
+        "ALLOW",
+        "25",
+        "us-west",
+        "1700000700"
+      ],
+      [
+        "2",
+        "a1",
+        "ALLOW",
+        "15",
+        "us-east",
+        "1700000200"
+      ],
+      [
+        "10",
+        "a1",
+        "ALLOW",
+        "10",
+        "us-east",
+        "1700001000"
+      ],
+      [
+        "4",
+        "a2",
+        "DENY",
+        "200",
+        "us-west",
+        "1700000400"
+      ],
+      [
+        "11",
+        "a2",
+        "DENY",
+        "150",
+        "us-west",
+        "1700001100"
+      ],
+      [
+        "1",
+        "a1",
+        "DENY",
+        "120",
+        "us-east",
+        "1700000100"
+      ],
+      [
+        "8",
+        "a3",
+        "DENY",
+        "90",
+        "eu-west",
+        "1700000800"
+      ],
+      [
+        "3",
+        "a2",
+        "DENY",
+        "80",
+        "us-west",
+        "1700000300"
+      ],
+      [
+        "6",
+        "a1",
+        "DENY",
+        "60",
+        "us-east",
+        "1700000600"
+      ],
+      [
+        "9",
+        "a4",
+        "DENY",
+        "40",
+        "ap-south",
+        "1700000900"
+      ]
+    ]
+  }
+}

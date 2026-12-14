@@ -1,0 +1,12 @@
+- id: pipesql-check
+  name: Check Pipe SQL (Databricks dialect)
+  description: Validate SQL Pipe Syntax files against Databricks SQL rules
+  entry: pipesql check --dialect databricks
+  language: system
+  files: \.sql$
+- id: pipesql-fmt
+  name: Format Pipe SQL
+  description: Check deterministic Pipe SQL formatting
+  entry: pipesql fmt --check
+  language: system
+  files: \.sql$

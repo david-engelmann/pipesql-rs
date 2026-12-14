@@ -1,0 +1,49 @@
+{
+  "manifest": {
+    "schema": {
+      "columns": [
+        {
+          "name": "label",
+          "type_name": "STRING"
+        },
+        {
+          "name": "cnt",
+          "type_name": "LONG"
+        },
+        {
+          "name": "avg_score",
+          "type_name": "DOUBLE"
+        }
+      ]
+    }
+  },
+  "result": {
+    "data_array": [
+      [
+        "high",
+        "2",
+        "93.25"
+      ],
+      [
+        "low",
+        "2",
+        "65.125"
+      ],
+      [
+        "mid",
+        "1",
+        "82.0"
+      ],
+      [
+        "missing",
+        "1",
+        null
+      ],
+      [
+        null,
+        "2",
+        "82.0"
+      ]
+    ]
+  }
+}

@@ -1,0 +1,46 @@
+{
+  "manifest": {
+    "schema": {
+      "columns": [
+        {
+          "name": "order_id",
+          "type_name": "LONG"
+        },
+        {
+          "name": "agent_id",
+          "type_name": "STRING"
+        },
+        {
+          "name": "amount",
+          "type_name": "DOUBLE"
+        },
+        {
+          "name": "category",
+          "type_name": "STRING"
+        }
+      ]
+    }
+  },
+  "result": {
+    "data_array": [
+      [
+        "102",
+        "a1",
+        "90.0",
+        "storage"
+      ],
+      [
+        "104",
+        "a3",
+        "200.0",
+        "gpu"
+      ],
+      [
+        "107",
+        "a4",
+        "120.0",
+        "gpu"
+      ]
+    ]
+  }
+}

@@ -1,0 +1,64 @@
+{
+  "manifest": {
+    "schema": {
+      "columns": [
+        {
+          "name": "order_id",
+          "type_name": "LONG"
+        },
+        {
+          "name": "gross",
+          "type_name": "DOUBLE"
+        },
+        {
+          "name": "cat",
+          "type_name": "STRING"
+        }
+      ]
+    }
+  },
+  "result": {
+    "data_array": [
+      [
+        "101",
+        "13.750000000000002",
+        "COMPUTE"
+      ],
+      [
+        "102",
+        "49.50000000000001",
+        "STORAGE"
+      ],
+      [
+        "103",
+        "33.0",
+        "COMPUTE"
+      ],
+      [
+        "104",
+        "110.00000000000001",
+        "GPU"
+      ],
+      [
+        "105",
+        "24.750000000000004",
+        "NETWORK"
+      ],
+      [
+        "106",
+        "16.5",
+        "STORAGE"
+      ],
+      [
+        "107",
+        "66.0",
+        "GPU"
+      ],
+      [
+        "108",
+        "44.0",
+        "COMPUTE"
+      ]
+    ]
+  }
+}

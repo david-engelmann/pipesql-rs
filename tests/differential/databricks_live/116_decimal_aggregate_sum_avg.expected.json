@@ -1,0 +1,29 @@
+{
+  "manifest": {
+    "schema": {
+      "columns": [
+        {
+          "name": "sum_price",
+          "type_name": "DECIMAL"
+        },
+        {
+          "name": "sum_revenue",
+          "type_name": "DECIMAL"
+        },
+        {
+          "name": "rows_cnt",
+          "type_name": "LONG"
+        }
+      ]
+    }
+  },
+  "result": {
+    "data_array": [
+      [
+        "148.25",
+        "189.50",
+        "5"
+      ]
+    ]
+  }
+}

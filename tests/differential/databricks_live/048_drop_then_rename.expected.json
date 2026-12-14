@@ -1,0 +1,7 @@
+{
+  "expected_error": true,
+  "error_code": "BAD_REQUEST",
+  "error_class": "PARSE_SYNTAX_ERROR",
+  "sql_state": "42601",
+  "message": "[PARSE_SYNTAX_ERROR] Syntax error at or near 'RENAME'. SQLSTATE: 42601 (line 4, pos 3) == SQL == FROM events"
+}

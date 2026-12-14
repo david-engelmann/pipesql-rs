@@ -1,0 +1,52 @@
+{
+  "manifest": {
+    "schema": {
+      "columns": [
+        {
+          "name": "event_id",
+          "type_name": "LONG"
+        },
+        {
+          "name": "latency_ms",
+          "type_name": "LONG"
+        },
+        {
+          "name": "prev_ms",
+          "type_name": "LONG"
+        },
+        {
+          "name": "next_ms",
+          "type_name": "LONG"
+        }
+      ]
+    }
+  },
+  "result": {
+    "data_array": [
+      [
+        "1",
+        "120",
+        null,
+        "15"
+      ],
+      [
+        "2",
+        "15",
+        "120",
+        "60"
+      ],
+      [
+        "6",
+        "60",
+        "15",
+        "10"
+      ],
+      [
+        "10",
+        "10",
+        "60",
+        null
+      ]
+    ]
+  }
+}

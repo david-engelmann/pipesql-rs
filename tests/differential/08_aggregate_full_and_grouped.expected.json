@@ -1,0 +1,14 @@
+{
+  "tables": {
+    "orders": "../fixtures/data/orders.parquet"
+  },
+  "order_sensitive": true,
+  "float_tolerance": 1e-6,
+  "columns": ["category", "cnt", "total"],
+  "rows": [
+    { "category": "gpu", "cnt": 2, "total": 160.0 },
+    { "category": "compute", "cnt": 3, "total": 82.5 },
+    { "category": "storage", "cnt": 2, "total": 60.0 },
+    { "category": "network", "cnt": 1, "total": 22.5 }
+  ]
+}

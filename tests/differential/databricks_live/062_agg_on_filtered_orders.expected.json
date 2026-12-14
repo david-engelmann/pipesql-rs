@@ -1,0 +1,49 @@
+{
+  "manifest": {
+    "schema": {
+      "columns": [
+        {
+          "name": "agent_id",
+          "type_name": "STRING"
+        },
+        {
+          "name": "category",
+          "type_name": "STRING"
+        },
+        {
+          "name": "total_spend",
+          "type_name": "DOUBLE"
+        }
+      ]
+    }
+  },
+  "result": {
+    "data_array": [
+      [
+        "a1",
+        "compute",
+        "12.5"
+      ],
+      [
+        "a2",
+        "compute",
+        "30.0"
+      ],
+      [
+        "a3",
+        "compute",
+        "40.0"
+      ],
+      [
+        "a3",
+        "gpu",
+        "100.0"
+      ],
+      [
+        "a4",
+        "gpu",
+        "60.0"
+      ]
+    ]
+  }
+}

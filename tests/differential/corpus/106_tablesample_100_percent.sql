@@ -1,0 +1,3 @@
+FROM events
+|> TABLESAMPLE (100 PERCENT)
+|> ORDER BY event_id ASC

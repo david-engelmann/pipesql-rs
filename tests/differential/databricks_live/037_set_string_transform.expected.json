@@ -1,0 +1,52 @@
+{
+  "manifest": {
+    "schema": {
+      "columns": [
+        {
+          "name": "agent_id",
+          "type_name": "STRING"
+        },
+        {
+          "name": "team",
+          "type_name": "STRING"
+        },
+        {
+          "name": "tier",
+          "type_name": "STRING"
+        },
+        {
+          "name": "active",
+          "type_name": "BOOLEAN"
+        }
+      ]
+    }
+  },
+  "result": {
+    "data_array": [
+      [
+        "a1",
+        "SEC",
+        "GOLD",
+        "true"
+      ],
+      [
+        "a2",
+        "SEC",
+        "SILVER",
+        "true"
+      ],
+      [
+        "a3",
+        "PLAT",
+        "GOLD",
+        "false"
+      ],
+      [
+        "a4",
+        "OPS",
+        "BRONZE",
+        "true"
+      ]
+    ]
+  }
+}

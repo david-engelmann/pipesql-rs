@@ -1,0 +1,22 @@
+{
+  "manifest": {
+    "schema": {
+      "columns": [
+        {
+          "name": "status",
+          "type_name": "STRING"
+        }
+      ]
+    }
+  },
+  "result": {
+    "data_array": [
+      [
+        "ALLOW"
+      ],
+      [
+        "DENY"
+      ]
+    ]
+  }
+}

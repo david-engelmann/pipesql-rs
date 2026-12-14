@@ -1,0 +1,24 @@
+{
+  "manifest": {
+    "schema": {
+      "columns": [
+        {
+          "name": "top5_cnt",
+          "type_name": "LONG"
+        },
+        {
+          "name": "cutoff_ms",
+          "type_name": "LONG"
+        }
+      ]
+    }
+  },
+  "result": {
+    "data_array": [
+      [
+        "5",
+        "80"
+      ]
+    ]
+  }
+}

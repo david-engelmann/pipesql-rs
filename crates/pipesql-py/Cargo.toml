@@ -1,0 +1,19 @@
+[package]
+name = "pipesql-py"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+repository = "https://github.com/david-engelmann/pipesql-rs"
+rust-version = "1.95"
+description = "PyO3 Python bindings for pipesql-rs SQL Pipe Syntax compiler and DataFusion runner"
+
+[lib]
+name = "_pipesql"
+crate-type = ["cdylib"]
+
+[dependencies]
+pipesql-core = { path = "../pipesql-core" }
+pipesql-exec = { path = "../pipesql-exec" }
+pyo3 = { version = "0.23", features = ["extension-module"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread"] }

@@ -1,0 +1,70 @@
+{
+  "manifest": {
+    "schema": {
+      "columns": [
+        {
+          "name": "region",
+          "type_name": "STRING"
+        },
+        {
+          "name": "status",
+          "type_name": "STRING"
+        },
+        {
+          "name": "cnt",
+          "type_name": "LONG"
+        },
+        {
+          "name": "total_ms",
+          "type_name": "LONG"
+        }
+      ]
+    }
+  },
+  "result": {
+    "data_array": [
+      [
+        "ap-south",
+        "DENY",
+        "1",
+        "40"
+      ],
+      [
+        "eu-west",
+        "ALLOW",
+        "2",
+        "75"
+      ],
+      [
+        "eu-west",
+        "DENY",
+        "1",
+        "90"
+      ],
+      [
+        "us-east",
+        "ALLOW",
+        "2",
+        "25"
+      ],
+      [
+        "us-east",
+        "DENY",
+        "2",
+        "180"
+      ],
+      [
+        "us-west",
+        "ALLOW",
+        "1",
+        "25"
+      ],
+      [
+        "us-west",
+        "DENY",
+        "3",
+        "430"
+      ]
+    ]
+  }
+}

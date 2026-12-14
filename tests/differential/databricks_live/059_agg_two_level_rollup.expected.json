@@ -1,0 +1,44 @@
+{
+  "manifest": {
+    "schema": {
+      "columns": [
+        {
+          "name": "agent_id",
+          "type_name": "STRING"
+        },
+        {
+          "name": "total_events",
+          "type_name": "LONG"
+        },
+        {
+          "name": "status_buckets",
+          "type_name": "LONG"
+        }
+      ]
+    }
+  },
+  "result": {
+    "data_array": [
+      [
+        "a1",
+        "4",
+        "2"
+      ],
+      [
+        "a2",
+        "4",
+        "2"
+      ],
+      [
+        "a3",
+        "3",
+        "2"
+      ],
+      [
+        "a4",
+        "1",
+        "1"
+      ]
+    ]
+  }
+}

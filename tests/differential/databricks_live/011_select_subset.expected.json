@@ -1,0 +1,84 @@
+{
+  "manifest": {
+    "schema": {
+      "columns": [
+        {
+          "name": "event_id",
+          "type_name": "LONG"
+        },
+        {
+          "name": "agent_id",
+          "type_name": "STRING"
+        },
+        {
+          "name": "status",
+          "type_name": "STRING"
+        }
+      ]
+    }
+  },
+  "result": {
+    "data_array": [
+      [
+        "1",
+        "a1",
+        "DENY"
+      ],
+      [
+        "2",
+        "a1",
+        "ALLOW"
+      ],
+      [
+        "3",
+        "a2",
+        "DENY"
+      ],
+      [
+        "4",
+        "a2",
+        "DENY"
+      ],
+      [
+        "5",
+        "a3",
+        "ALLOW"
+      ],
+      [
+        "6",
+        "a1",
+        "DENY"
+      ],
+      [
+        "7",
+        "a2",
+        "ALLOW"
+      ],
+      [
+        "8",
+        "a3",
+        "DENY"
+      ],
+      [
+        "9",
+        "a4",
+        "DENY"
+      ],
+      [
+        "10",
+        "a1",
+        "ALLOW"
+      ],
+      [
+        "11",
+        "a2",
+        "DENY"
+      ],
+      [
+        "12",
+        "a3",
+        "ALLOW"
+      ]
+    ]
+  }
+}

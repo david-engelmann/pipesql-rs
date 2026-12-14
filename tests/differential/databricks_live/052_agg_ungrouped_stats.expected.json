@@ -1,0 +1,39 @@
+{
+  "manifest": {
+    "schema": {
+      "columns": [
+        {
+          "name": "n",
+          "type_name": "LONG"
+        },
+        {
+          "name": "total",
+          "type_name": "DOUBLE"
+        },
+        {
+          "name": "avg_amt",
+          "type_name": "DOUBLE"
+        },
+        {
+          "name": "min_amt",
+          "type_name": "DOUBLE"
+        },
+        {
+          "name": "max_amt",
+          "type_name": "DOUBLE"
+        }
+      ]
+    }
+  },
+  "result": {
+    "data_array": [
+      [
+        "8",
+        "325.0",
+        "40.625",
+        "12.5",
+        "100.0"
+      ]
+    ]
+  }
+}

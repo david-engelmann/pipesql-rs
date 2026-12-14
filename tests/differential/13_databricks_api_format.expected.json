@@ -1,0 +1,23 @@
+{
+  "tables": {
+    "agents": "../fixtures/data/agents.parquet"
+  },
+  "order_sensitive": true,
+  "float_tolerance": 1e-6,
+  "manifest": {
+    "schema": {
+      "columns": [
+        { "name": "agent_id", "type_name": "STRING" },
+        { "name": "team", "type_name": "STRING" },
+        { "name": "active", "type_name": "BOOLEAN" }
+      ]
+    }
+  },
+  "result": {
+    "data_array": [
+      ["a1", "sec", "true"],
+      ["a2", "sec", "true"],
+      ["a4", "ops", "true"]
+    ]
+  }
+}

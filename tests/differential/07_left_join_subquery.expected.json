@@ -1,0 +1,15 @@
+{
+  "tables": {
+    "agents": "../fixtures/data/agents.parquet",
+    "orders": "../fixtures/data/orders.parquet"
+  },
+  "order_sensitive": true,
+  "float_tolerance": 1e-6,
+  "columns": ["agent_id", "spend"],
+  "rows": [
+    { "agent_id": "a1", "spend": 80.0 },
+    { "agent_id": "a2", "spend": 45.0 },
+    { "agent_id": "a3", "spend": 140.0 },
+    { "agent_id": "a4", "spend": 60.0 }
+  ]
+}

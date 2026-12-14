@@ -1,0 +1,48 @@
+{
+  "manifest": {
+    "schema": {
+      "columns": [
+        {
+          "name": "agent_id",
+          "type_name": "STRING"
+        },
+        {
+          "name": "status",
+          "type_name": "STRING"
+        }
+      ]
+    }
+  },
+  "result": {
+    "data_array": [
+      [
+        "a1",
+        "ALLOW"
+      ],
+      [
+        "a1",
+        "DENY"
+      ],
+      [
+        "a2",
+        "ALLOW"
+      ],
+      [
+        "a2",
+        "DENY"
+      ],
+      [
+        "a3",
+        "ALLOW"
+      ],
+      [
+        "a3",
+        "DENY"
+      ],
+      [
+        "a4",
+        "DENY"
+      ]
+    ]
+  }
+}

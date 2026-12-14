@@ -1,0 +1,20 @@
+[package]
+name = "pipesql-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+readme = "../../README.md"
+documentation = "https://docs.rs/pipesql-core"
+description = "Native Rust lexer, parser, AST, and multi-dialect SQL compiler for Databricks/GoogleSQL Pipe Syntax"
+keywords = ["sql", "pipe-syntax", "databricks", "googlesql", "compiler"]
+categories = ["compilers", "database"]
+
+[dependencies]
+thiserror.workspace = true
+miette.workspace = true
+serde.workspace = true
+
+[dev-dependencies]
+proptest = "1"

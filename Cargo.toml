@@ -1,0 +1,25 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/pipesql-core",
+    "crates/pipesql-exec",
+    "crates/pipesql-cli",
+]
+exclude = [
+    "crates/pipesql-py",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+repository = "https://github.com/david-engelmann/pipesql-rs"
+rust-version = "1.95"
+
+[workspace.dependencies]
+thiserror = "2"
+miette = { version = "7", features = ["fancy"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+clap = { version = "4", features = ["derive"] }
+tokio = { version = "1", features = ["full"] }

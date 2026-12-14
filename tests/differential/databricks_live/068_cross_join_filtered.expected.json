@@ -1,0 +1,64 @@
+{
+  "manifest": {
+    "schema": {
+      "columns": [
+        {
+          "name": "agent_id",
+          "type_name": "STRING"
+        },
+        {
+          "name": "team",
+          "type_name": "STRING"
+        },
+        {
+          "name": "category",
+          "type_name": "STRING"
+        }
+      ]
+    }
+  },
+  "result": {
+    "data_array": [
+      [
+        "a1",
+        "sec",
+        "compute"
+      ],
+      [
+        "a1",
+        "sec",
+        "gpu"
+      ],
+      [
+        "a1",
+        "sec",
+        "network"
+      ],
+      [
+        "a1",
+        "sec",
+        "storage"
+      ],
+      [
+        "a3",
+        "plat",
+        "compute"
+      ],
+      [
+        "a3",
+        "plat",
+        "gpu"
+      ],
+      [
+        "a3",
+        "plat",
+        "network"
+      ],
+      [
+        "a3",
+        "plat",
+        "storage"
+      ]
+    ]
+  }
+}

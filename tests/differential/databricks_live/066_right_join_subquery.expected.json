@@ -1,0 +1,44 @@
+{
+  "manifest": {
+    "schema": {
+      "columns": [
+        {
+          "name": "agent_id",
+          "type_name": "STRING"
+        },
+        {
+          "name": "team",
+          "type_name": "STRING"
+        },
+        {
+          "name": "denials",
+          "type_name": "LONG"
+        }
+      ]
+    }
+  },
+  "result": {
+    "data_array": [
+      [
+        "a1",
+        "sec",
+        "2"
+      ],
+      [
+        "a2",
+        "sec",
+        "3"
+      ],
+      [
+        "a3",
+        "plat",
+        "1"
+      ],
+      [
+        "a4",
+        "ops",
+        "1"
+      ]
+    ]
+  }
+}

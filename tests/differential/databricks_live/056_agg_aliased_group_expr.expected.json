@@ -1,0 +1,36 @@
+{
+  "manifest": {
+    "schema": {
+      "columns": [
+        {
+          "name": "region_upper",
+          "type_name": "STRING"
+        },
+        {
+          "name": "cnt",
+          "type_name": "LONG"
+        }
+      ]
+    }
+  },
+  "result": {
+    "data_array": [
+      [
+        "AP-SOUTH",
+        "1"
+      ],
+      [
+        "EU-WEST",
+        "3"
+      ],
+      [
+        "US-EAST",
+        "4"
+      ],
+      [
+        "US-WEST",
+        "4"
+      ]
+    ]
+  }
+}

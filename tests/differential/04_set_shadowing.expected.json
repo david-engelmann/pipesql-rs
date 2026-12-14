@@ -1,0 +1,10 @@
+{
+  "tables": {
+    "events": "../fixtures/data/events.parquet"
+  },
+  "order_sensitive": true,
+  "columns": ["event_id", "status", "latency_ms"],
+  "rows": [
+    { "event_id": 1, "status": "deny", "latency_ms": 250 }
+  ]
+}

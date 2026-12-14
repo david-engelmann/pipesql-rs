@@ -1,0 +1,11 @@
+{
+  "tables": {
+    "events": "../fixtures/data/events.parquet"
+  },
+  "order_sensitive": true,
+  "columns": ["event_id", "doubled", "final_ms"],
+  "rows": [
+    { "event_id": 1, "doubled": 240, "final_ms": 250 },
+    { "event_id": 2, "doubled": 30, "final_ms": 40 }
+  ]
+}

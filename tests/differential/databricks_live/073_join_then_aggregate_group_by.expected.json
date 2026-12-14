@@ -1,0 +1,39 @@
+{
+  "manifest": {
+    "schema": {
+      "columns": [
+        {
+          "name": "team",
+          "type_name": "STRING"
+        },
+        {
+          "name": "denials",
+          "type_name": "LONG"
+        },
+        {
+          "name": "avg_lat",
+          "type_name": "DOUBLE"
+        }
+      ]
+    }
+  },
+  "result": {
+    "data_array": [
+      [
+        "sec",
+        "5",
+        "122.0"
+      ],
+      [
+        "ops",
+        "1",
+        "40.0"
+      ],
+      [
+        "plat",
+        "1",
+        "90.0"
+      ]
+    ]
+  }
+}

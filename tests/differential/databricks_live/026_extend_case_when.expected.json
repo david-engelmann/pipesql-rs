@@ -1,0 +1,68 @@
+{
+  "manifest": {
+    "schema": {
+      "columns": [
+        {
+          "name": "event_id",
+          "type_name": "LONG"
+        },
+        {
+          "name": "bucket",
+          "type_name": "STRING"
+        }
+      ]
+    }
+  },
+  "result": {
+    "data_array": [
+      [
+        "1",
+        "high"
+      ],
+      [
+        "2",
+        "low"
+      ],
+      [
+        "3",
+        "med"
+      ],
+      [
+        "4",
+        "high"
+      ],
+      [
+        "5",
+        "low"
+      ],
+      [
+        "6",
+        "med"
+      ],
+      [
+        "7",
+        "low"
+      ],
+      [
+        "8",
+        "med"
+      ],
+      [
+        "9",
+        "med"
+      ],
+      [
+        "10",
+        "low"
+      ],
+      [
+        "11",
+        "high"
+      ],
+      [
+        "12",
+        "med"
+      ]
+    ]
+  }
+}

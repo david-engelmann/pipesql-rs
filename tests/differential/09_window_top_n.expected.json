@@ -1,0 +1,13 @@
+{
+  "tables": {
+    "events": "../fixtures/data/events.parquet"
+  },
+  "order_sensitive": true,
+  "columns": ["agent_id", "event_id", "latency_ms"],
+  "rows": [
+    { "agent_id": "a1", "event_id": 1, "latency_ms": 120 },
+    { "agent_id": "a2", "event_id": 4, "latency_ms": 200 },
+    { "agent_id": "a3", "event_id": 8, "latency_ms": 90 },
+    { "agent_id": "a4", "event_id": 9, "latency_ms": 40 }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "tables": {
+    "events": "../fixtures/data/events.parquet"
+  },
+  "order_sensitive": true,
+  "columns": ["event_id", "agent_id", "lat_ms", "outcome"],
+  "rows": [
+    { "event_id": 1, "agent_id": "a1", "lat_ms": 120, "outcome": "DENY" }
+  ]
+}

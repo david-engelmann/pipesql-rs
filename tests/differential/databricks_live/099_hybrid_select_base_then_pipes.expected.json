@@ -1,0 +1,44 @@
+{
+  "manifest": {
+    "schema": {
+      "columns": [
+        {
+          "name": "agent_id",
+          "type_name": "STRING"
+        },
+        {
+          "name": "cnt",
+          "type_name": "LONG"
+        },
+        {
+          "name": "sum_doubled",
+          "type_name": "DOUBLE"
+        }
+      ]
+    }
+  },
+  "result": {
+    "data_array": [
+      [
+        "a1",
+        "1",
+        "90.0"
+      ],
+      [
+        "a2",
+        "1",
+        "60.0"
+      ],
+      [
+        "a3",
+        "2",
+        "280.0"
+      ],
+      [
+        "a4",
+        "1",
+        "120.0"
+      ]
+    ]
+  }
+}

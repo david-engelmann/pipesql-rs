@@ -1,0 +1,44 @@
+{
+  "manifest": {
+    "schema": {
+      "columns": [
+        {
+          "name": "event_id",
+          "type_name": "LONG"
+        },
+        {
+          "name": "team",
+          "type_name": "STRING"
+        },
+        {
+          "name": "max_score",
+          "type_name": "DOUBLE"
+        }
+      ]
+    }
+  },
+  "result": {
+    "data_array": [
+      [
+        "1",
+        "sec",
+        "95.5"
+      ],
+      [
+        "2",
+        "sec",
+        "95.5"
+      ],
+      [
+        "3",
+        "sec",
+        "82.0"
+      ],
+      [
+        "4",
+        "sec",
+        "82.0"
+      ]
+    ]
+  }
+}

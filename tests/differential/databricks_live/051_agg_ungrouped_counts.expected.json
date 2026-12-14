@@ -1,0 +1,29 @@
+{
+  "manifest": {
+    "schema": {
+      "columns": [
+        {
+          "name": "all_rows",
+          "type_name": "LONG"
+        },
+        {
+          "name": "non_null_scores",
+          "type_name": "LONG"
+        },
+        {
+          "name": "non_null_labels",
+          "type_name": "LONG"
+        }
+      ]
+    }
+  },
+  "result": {
+    "data_array": [
+      [
+        "8",
+        "6",
+        "6"
+      ]
+    ]
+  }
+}

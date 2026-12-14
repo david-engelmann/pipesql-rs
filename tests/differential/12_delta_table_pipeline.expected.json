@@ -1,0 +1,13 @@
+{
+  "tables": {
+    "events_delta": "../fixtures/data/events_delta",
+    "agents": "../fixtures/data/agents.parquet"
+  },
+  "order_sensitive": true,
+  "columns": ["team", "denials"],
+  "rows": [
+    { "team": "sec", "denials": 5 },
+    { "team": "ops", "denials": 1 },
+    { "team": "plat", "denials": 1 }
+  ]
+}

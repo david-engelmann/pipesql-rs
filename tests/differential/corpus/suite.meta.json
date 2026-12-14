@@ -1,0 +1,13 @@
+{
+  "tables": {
+    "events": "../../fixtures/data/events.parquet",
+    "agents": "../../fixtures/data/agents.parquet",
+    "orders": "../../fixtures/data/orders.parquet",
+    "metrics": "../../fixtures/data/metrics.parquet",
+    "empty_events": "../../fixtures/data/empty_events.parquet",
+    "typed_data": "../../fixtures/data/typed_data.parquet"
+  },
+  "order_sensitive": true,
+  "column_order_sensitive": true,
+  "float_tolerance": 1e-6
+}

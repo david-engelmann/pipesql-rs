@@ -1,0 +1,39 @@
+{
+  "manifest": {
+    "schema": {
+      "columns": [
+        {
+          "name": "event_id",
+          "type_name": "LONG"
+        },
+        {
+          "name": "agent_id",
+          "type_name": "STRING"
+        },
+        {
+          "name": "latency_ms",
+          "type_name": "LONG"
+        }
+      ]
+    }
+  },
+  "result": {
+    "data_array": [
+      [
+        "1",
+        "a1",
+        "120"
+      ],
+      [
+        "2",
+        "a1",
+        "15"
+      ],
+      [
+        "3",
+        "a2",
+        "80"
+      ]
+    ]
+  }
+}

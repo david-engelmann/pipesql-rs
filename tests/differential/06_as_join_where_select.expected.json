@@ -1,0 +1,12 @@
+{
+  "tables": {
+    "events": "../fixtures/data/events.parquet",
+    "agents": "../fixtures/data/agents.parquet"
+  },
+  "order_sensitive": true,
+  "columns": ["event_id", "team", "latency_ms"],
+  "rows": [
+    { "event_id": 4, "team": "sec", "latency_ms": 200 },
+    { "event_id": 11, "team": "sec", "latency_ms": 150 }
+  ]
+}

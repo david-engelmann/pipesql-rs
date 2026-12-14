@@ -1,0 +1,100 @@
+{
+  "manifest": {
+    "schema": {
+      "columns": [
+        {
+          "name": "metric_id",
+          "type_name": "LONG"
+        },
+        {
+          "name": "agent_id",
+          "type_name": "STRING"
+        },
+        {
+          "name": "score",
+          "type_name": "DOUBLE"
+        },
+        {
+          "name": "label",
+          "type_name": "STRING"
+        },
+        {
+          "name": "retries",
+          "type_name": "LONG"
+        },
+        {
+          "name": "flagged",
+          "type_name": "BOOLEAN"
+        }
+      ]
+    }
+  },
+  "result": {
+    "data_array": [
+      [
+        "1",
+        "a1",
+        "95.5",
+        "high",
+        "0",
+        "false"
+      ],
+      [
+        "2",
+        "a1",
+        "3.0",
+        "missing",
+        "3",
+        "true"
+      ],
+      [
+        "3",
+        "a2",
+        "82.0",
+        "mid",
+        null,
+        "false"
+      ],
+      [
+        "4",
+        "a2",
+        "83.0",
+        null,
+        "1",
+        null
+      ],
+      [
+        "5",
+        "a3",
+        "72.25",
+        "low",
+        "2",
+        "true"
+      ],
+      [
+        "6",
+        "a3",
+        "0.0",
+        null,
+        "0",
+        "false"
+      ],
+      [
+        "7",
+        "a4",
+        "60.0",
+        "low",
+        null,
+        "false"
+      ],
+      [
+        "8",
+        "a4",
+        "92.0",
+        "high",
+        "1",
+        null
+      ]
+    ]
+  }
+}

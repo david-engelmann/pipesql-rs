@@ -1,0 +1,34 @@
+{
+  "manifest": {
+    "schema": {
+      "columns": [
+        {
+          "name": "status",
+          "type_name": "STRING"
+        },
+        {
+          "name": "uniq_agents",
+          "type_name": "LONG"
+        },
+        {
+          "name": "uniq_regions",
+          "type_name": "LONG"
+        }
+      ]
+    }
+  },
+  "result": {
+    "data_array": [
+      [
+        "ALLOW",
+        "3",
+        "3"
+      ],
+      [
+        "DENY",
+        "4",
+        "4"
+      ]
+    ]
+  }
+}

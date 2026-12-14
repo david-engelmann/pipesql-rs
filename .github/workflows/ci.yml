@@ -1,0 +1,110 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+env:
+  CARGO_TERM_COLOR: always
+
+permissions:
+  contents: read
+
+jobs:
+  rust:
+    name: Build, Lint, Test & Docs (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - name: Format check
+        run: |
+          cargo fmt --all -- --check
+          cargo fmt --manifest-path crates/pipesql-py/Cargo.toml -- --check
+      - name: Clippy
+        run: |
+          cargo clippy --workspace --all-targets -- -D warnings
+          cargo clippy --manifest-path crates/pipesql-py/Cargo.toml --all-targets -- -D warnings
+      - name: Test workspace
+        run: cargo test --workspace
+      - name: Test doc examples
+        run: cargo test --workspace --doc
+      - name: Build documentation without warnings
+        env:
+          RUSTDOCFLAGS: -D warnings
+        run: cargo doc --workspace --no-deps
+
+  msrv:
+    name: MSRV (1.95.0)
+    runs-on: ubuntu-latest
+    env:
+      RUSTUP_TOOLCHAIN: "1.95.0"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@1.95.0
+      - uses: Swatinem/rust-cache@v2
+      - name: Check workspace on MSRV
+        run: cargo check --workspace --all-targets
+
+  deny:
+    name: Supply Chain & License Audit (cargo-deny)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          arguments: check
+
+  python:
+    name: Python Wheel & Pytest (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: crates/pipesql-py -> target
+      - name: Install build & test dependencies
+        run: python -m pip install --upgrade pip maturin pytest
+      - name: Build Python wheel
+        run: maturin build --manifest-path crates/pipesql-py/Cargo.toml --out dist
+      - name: Install built wheel
+        shell: bash
+        run: python -m pip install --force-reinstall dist/*.whl
+      - name: Run pytest
+        run: pytest crates/pipesql-py/tests -v
+
+  conformance:
+    name: Differential Conformance & Secret Leak Check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: Swatinem/rust-cache@v2
+      - name: Run Databricks differential conformance (databricks dialect)
+        run: cargo run -p pipesql-cli -- diff --fixtures tests/differential/databricks_live --dialect databricks --strict-column-order --json
+      - name: Run full differential corpus (googlesql dialect)
+        run: cargo run -p pipesql-cli -- diff --fixtures tests/differential --dialect googlesql --json
+      - name: Verify Databricks capture kit & secret scrub offline
+        run: |
+          python3 scripts/capture_databricks.py --dry-run
+          python3 scripts/capture_databricks.py --verify-scrub tests/differential
+          python3 scripts/capture_databricks.py --verify-scrub COMPATIBILITY.md

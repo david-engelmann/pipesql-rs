@@ -1,0 +1,28 @@
+{
+  "manifest": {
+    "schema": {
+      "columns": [
+        {
+          "name": "agent_id",
+          "type_name": "STRING"
+        },
+        {
+          "name": "team",
+          "type_name": "STRING"
+        }
+      ]
+    }
+  },
+  "result": {
+    "data_array": [
+      [
+        "a3",
+        "plat"
+      ],
+      [
+        "a4",
+        "ops"
+      ]
+    ]
+  }
+}

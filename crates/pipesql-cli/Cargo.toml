@@ -1,0 +1,28 @@
+[package]
+name = "pipesql-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+readme = "../../README.md"
+documentation = "https://docs.rs/pipesql-cli"
+description = "CLI for compiling, formatting, explaining, and locally executing SQL Pipe Syntax (|>)"
+keywords = ["sql", "cli", "pipe-syntax", "datafusion", "databricks"]
+categories = ["command-line-utilities", "database"]
+
+[[bin]]
+name = "pipesql"
+path = "src/main.rs"
+
+[dependencies]
+pipesql-core = { version = "0.1.0", path = "../pipesql-core" }
+pipesql-exec = { version = "0.1.0", path = "../pipesql-exec" }
+clap.workspace = true
+tokio.workspace = true
+miette.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+tempfile = "3"

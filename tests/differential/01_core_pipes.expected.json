@@ -1,0 +1,13 @@
+{
+  "tables": {
+    "events": "../fixtures/data/events.parquet"
+  },
+  "order_sensitive": true,
+  "float_tolerance": 1e-6,
+  "columns": ["agent_id", "denials", "avg_sec"],
+  "rows": [
+    { "agent_id": "a2", "denials": 3, "avg_sec": 0.14333333333333334 },
+    { "agent_id": "a1", "denials": 2, "avg_sec": 0.09 },
+    { "agent_id": "a3", "denials": 1, "avg_sec": 0.09 }
+  ]
+}

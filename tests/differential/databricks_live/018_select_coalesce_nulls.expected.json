@@ -1,0 +1,64 @@
+{
+  "manifest": {
+    "schema": {
+      "columns": [
+        {
+          "name": "metric_id",
+          "type_name": "LONG"
+        },
+        {
+          "name": "score_filled",
+          "type_name": "DOUBLE"
+        },
+        {
+          "name": "label_filled",
+          "type_name": "STRING"
+        }
+      ]
+    }
+  },
+  "result": {
+    "data_array": [
+      [
+        "1",
+        "95.5",
+        "high"
+      ],
+      [
+        "2",
+        "-1.0",
+        "missing"
+      ],
+      [
+        "3",
+        "82.0",
+        "mid"
+      ],
+      [
+        "4",
+        "82.0",
+        "none"
+      ],
+      [
+        "5",
+        "70.25",
+        "low"
+      ],
+      [
+        "6",
+        "-1.0",
+        "none"
+      ],
+      [
+        "7",
+        "60.0",
+        "low"
+      ],
+      [
+        "8",
+        "91.0",
+        "high"
+      ]
+    ]
+  }
+}

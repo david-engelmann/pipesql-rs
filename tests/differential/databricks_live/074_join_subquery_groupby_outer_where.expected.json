@@ -1,0 +1,32 @@
+{
+  "manifest": {
+    "schema": {
+      "columns": [
+        {
+          "name": "agent_id",
+          "type_name": "STRING"
+        },
+        {
+          "name": "spend",
+          "type_name": "DOUBLE"
+        }
+      ]
+    }
+  },
+  "result": {
+    "data_array": [
+      [
+        "a1",
+        "80.0"
+      ],
+      [
+        "a2",
+        "45.0"
+      ],
+      [
+        "a4",
+        "60.0"
+      ]
+    ]
+  }
+}

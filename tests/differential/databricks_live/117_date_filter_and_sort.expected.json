@@ -1,0 +1,32 @@
+{
+  "manifest": {
+    "schema": {
+      "columns": [
+        {
+          "name": "id",
+          "type_name": "LONG"
+        },
+        {
+          "name": "event_date",
+          "type_name": "DATE"
+        }
+      ]
+    }
+  },
+  "result": {
+    "data_array": [
+      [
+        "5",
+        "2026-01-05"
+      ],
+      [
+        "4",
+        "2026-01-04"
+      ],
+      [
+        "3",
+        "2026-01-03"
+      ]
+    ]
+  }
+}

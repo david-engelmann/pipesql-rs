@@ -1,0 +1,52 @@
+{
+  "manifest": {
+    "schema": {
+      "columns": [
+        {
+          "name": "agent_id",
+          "type_name": "STRING"
+        },
+        {
+          "name": "compute",
+          "type_name": "DOUBLE"
+        },
+        {
+          "name": "gpu",
+          "type_name": "DOUBLE"
+        },
+        {
+          "name": "storage",
+          "type_name": "DOUBLE"
+        }
+      ]
+    }
+  },
+  "result": {
+    "data_array": [
+      [
+        "a1",
+        "12.5",
+        null,
+        "45.0"
+      ],
+      [
+        "a2",
+        "30.0",
+        null,
+        "15.0"
+      ],
+      [
+        "a3",
+        "40.0",
+        "100.0",
+        null
+      ],
+      [
+        "a4",
+        null,
+        "60.0",
+        null
+      ]
+    ]
+  }
+}

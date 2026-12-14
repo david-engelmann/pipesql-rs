@@ -1,0 +1,13 @@
+{
+  "tables": {
+    "events": "../fixtures/data/events.parquet"
+  },
+  "order_sensitive": true,
+  "columns": ["region"],
+  "rows": [
+    { "region": "ap-south" },
+    { "region": "eu-west" },
+    { "region": "us-east" },
+    { "region": "us-west" }
+  ]
+}

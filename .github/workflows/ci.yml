@@ -24,12 +24,18 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
+      - uses: actions/setup-python@v5
+        id: setup-python
+        with:
+          python-version: "3.12"
       - uses: Swatinem/rust-cache@v2
       - name: Format check
         run: |
           cargo fmt --all -- --check
           cargo fmt --manifest-path crates/pipesql-py/Cargo.toml -- --check
       - name: Clippy
+        env:
+          PYO3_PYTHON: ${{ steps.setup-python.outputs.python-path }}
         run: |
           cargo clippy --workspace --all-targets -- -D warnings
           cargo clippy --manifest-path crates/pipesql-py/Cargo.toml --all-targets -- -D warnings

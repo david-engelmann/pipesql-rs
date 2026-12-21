@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-21
+
+### Added
+- **LSP Completions & Multi-Statement Hover (`pipesql lsp`):**
+  - Added dialect-aware `textDocument/completion` (`>` and space triggers) returning Databricks-supported pipe operators under `databricks` and GoogleSQL-only operators (`DISTINCT`, `RENAME`, `WINDOW`) under `googlesql`.
+  - Upgraded `textDocument/hover` to parse, validate, and preview multi-statement `;`-separated `.sql` scripts.
+- **Cross-Platform CI & Release Matrix (Linux ARM64 & Windows x64):**
+  - Added `windows-latest` to the CI Rust and Python matrices, plus `aarch64-unknown-linux-gnu` (`ubuntu-24.04-arm`) and `x86_64-pc-windows-msvc` (`windows-latest`) release archives and `cp39-abi3` PyPI wheels.
+  - Added Windows `\\?\` extended-length path stripping for local Delta Lake `file://` URL registration in `pipesql-exec`.
+- **Repository & Supply-Chain Polish:**
+  - Added `.github/dependabot.yml` (weekly updates for workspace Cargo, `pipesql-py` Cargo, and GitHub Actions).
+  - Added `pipesql-fix` hook to `.pre-commit-hooks.yaml` and expanded `deny.toml` targets to include `aarch64-unknown-linux-gnu` and `x86_64-pc-windows-msvc`.
+  - Automated GitHub Release notes extraction from `CHANGELOG.md` in `.github/workflows/release.yml`.
+  - Added Editor Setup snippets (Neovim, Helix, Zed, VS Code) to `README.md`.
+
+### Fixed
+- **crates.io & PyPI Metadata Polish:**
+  - Added `homepage` across all crates (`pipesql-core`, `pipesql-exec`, `pipesql-cli`, `pipesql-py`) and pointed `pipesql-cli` `documentation` to the GitHub README instead of the docs.rs "not a library" page.
+  - Converted all relative repository file links in `README.md` to absolute GitHub URLs so links work identically on GitHub and crates.io.
+  - Added `Documentation`, OS classifiers, Python `3.9`–`3.13` classifiers, and `Typing :: Typed` to `crates/pipesql-py/pyproject.toml`.
+
 ## [0.2.0] - 2026-12-14
 
 ### Added

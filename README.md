@@ -4,7 +4,7 @@
 [![crates.io](https://img.shields.io/crates/v/pipesql-cli.svg)](https://crates.io/crates/pipesql-cli)
 [![PyPI](https://img.shields.io/pypi/v/pipesql-rs.svg)](https://pypi.org/project/pipesql-rs/)
 [![docs.rs](https://docs.rs/pipesql-core/badge.svg)](https://docs.rs/pipesql-core)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/david-engelmann/pipesql-rs/blob/main/LICENSE)
 
 `pipesql-rs` is a native Rust compiler, dialect validator, deterministic formatter, Apache DataFusion local query runner, CLI, and Python (`PyO3`) library for Databricks SQL and GoogleSQL Pipe Syntax (`|>`). Built for data engineers and platform teams adopting pipe SQL, it catches syntax and Databricks dialect incompatibilities locally in CI or pre-commit hooks, lowers pipe queries to standard SQL (`datafusion`, `duckdb`, or `ansi`), and executes queries locally against Parquet, CSV, JSON, and Delta Lake tables—proven **122/122** compatible against live scrubbed Databricks SQL Warehouse fixtures.
 
@@ -32,11 +32,11 @@ Pipe SQL Source
 # Install the `pipesql` CLI from crates.io (Rust >= 1.95)
 cargo install pipesql-cli
 
-# Or install Python bindings from PyPI (Linux x86_64 & macOS arm64/x86_64 abi3 CPython 3.9+ wheels)
+# Or install Python bindings from PyPI (Linux x86_64/aarch64, macOS arm64/x86_64, Windows x86_64 — abi3 CPython 3.9+ wheels)
 pip install pipesql-rs
 
-# Or download prebuilt CLI archives from GitHub Releases:
-# https://github.com/david-engelmann/pipesql-rs/releases/tag/v0.2.0
+# Or download prebuilt CLI archives (Linux x86_64/aarch64, macOS arm64/x86_64, Windows x86_64) from GitHub Releases:
+# https://github.com/david-engelmann/pipesql-rs/releases/tag/v0.2.1
 
 # Or build from source inside a cloned repository
 cargo install --path crates/pipesql-cli
@@ -46,7 +46,7 @@ pip install maturin && maturin develop --manifest-path crates/pipesql-py/Cargo.t
 
 > **macOS note:** If Homebrew `rustc` is earlier on your `PATH` than rustup, prepend `export PATH="$HOME/.cargo/bin:$PATH"`.
 >
-> **Release automation:** Tagging `v*` triggers [`.github/workflows/release.yml`](.github/workflows/release.yml) to build cross-platform CLI archives, upload PyPI wheels/sdist via PyPI Trusted Publishing, and publish `pipesql-core`, `pipesql-exec`, and `pipesql-cli` to crates.io via OIDC.
+> **Release automation:** Tagging `v*` triggers [`.github/workflows/release.yml`](https://github.com/david-engelmann/pipesql-rs/blob/main/.github/workflows/release.yml) to build cross-platform CLI archives (Linux `x86_64`/`aarch64`, macOS `arm64`/`x86_64`, Windows `x86_64`), upload universal `cp39-abi3` PyPI wheels via PyPI Trusted Publishing, and publish `pipesql-core`, `pipesql-exec`, and `pipesql-cli` to crates.io via OIDC.
 
 ## Quickstart (CLI)
 
@@ -186,16 +186,46 @@ fn main() -> Result<(), pipesql_core::CompileError> {
 }
 ```
 
+## Editor Setup (`pipesql lsp`)
+
+`pipesql` ships a zero-dependency stdio JSON-RPC Language Server with live dialect diagnostics, formatting, dialect-aware operator completions (`>` / space), multi-statement hover SQL previews, and Databricks quick-fix code actions:
+
+- **Neovim (`nvim-lspconfig`):**
+  ```lua
+  vim.lsp.config("pipesql", {
+    cmd = { "pipesql", "lsp", "--dialect", "databricks" },
+    filetypes = { "sql" },
+    root_markers = { ".git" },
+  })
+  vim.lsp.enable("pipesql")
+  ```
+- **Helix (`~/.config/helix/languages.toml`):**
+  ```toml
+  [[language]]
+  name = "sql"
+  language-servers = ["pipesql"]
+
+  [language-server.pipesql]
+  command = "pipesql"
+  args = ["lsp", "--dialect", "databricks"]
+  ```
+- **Zed (`settings.json`):**
+  ```json
+  { "lsp": { "pipesql": { "binary": { "path": "pipesql", "arguments": ["lsp", "--dialect", "databricks"] } } } }
+  ```
+- **VS Code:** Use any generic LSP client extension pointing at `pipesql lsp --dialect databricks` for `sql` documents.
+
 ## CI & Pre-Commit Integration
 
-Use [`.pre-commit-hooks.yaml`](.pre-commit-hooks.yaml) in downstream repositories:
+Use [`.pre-commit-hooks.yaml`](https://github.com/david-engelmann/pipesql-rs/blob/main/.pre-commit-hooks.yaml) in downstream repositories:
 
 ```yaml
 repos:
   - repo: https://github.com/david-engelmann/pipesql-rs
-    rev: v0.2.0
+    rev: v0.2.1
     hooks:
       - id: pipesql-check
+      - id: pipesql-fix   # optional: auto-rewrite GoogleSQL-only operators
       - id: pipesql-fmt
 ```
 
@@ -206,7 +236,7 @@ Documented exit codes for `pipesql`:
 
 ## Feature & Compatibility Matrix
 
-All **122/122** fixtures captured from a Databricks Serverless SQL Warehouse pass offline verification (`pipesql diff --fixtures tests/differential/databricks_live --dialect databricks --strict-column-order`). See [COMPATIBILITY.md](COMPATIBILITY.md) for the full fixture breakdown.
+All **122/122** fixtures captured from a Databricks Serverless SQL Warehouse pass offline verification (`pipesql diff --fixtures tests/differential/databricks_live --dialect databricks --strict-column-order`). See [COMPATIBILITY.md](https://github.com/david-engelmann/pipesql-rs/blob/main/COMPATIBILITY.md) for the full fixture breakdown.
 
 | Construct / Operator | `databricks` Source | `googlesql` Source | Lowering (`datafusion` / `duckdb` / `ansi`) | Notes |
 |---|---|---|---|---|
@@ -260,19 +290,20 @@ python3 scripts/capture_databricks.py --verify-scrub tests/differential
 python3 scripts/capture_databricks.py --verify-scrub COMPATIBILITY.md
 ```
 
-See [DATABRICKS_CAPTURE.md](DATABRICKS_CAPTURE.md) and [SECURITY.md](SECURITY.md) for details on the secret scrubber and capture workflow.
+See [DATABRICKS_CAPTURE.md](https://github.com/david-engelmann/pipesql-rs/blob/main/DATABRICKS_CAPTURE.md) and [SECURITY.md](https://github.com/david-engelmann/pipesql-rs/blob/main/SECURITY.md) for details on the secret scrubber and capture workflow.
 
 ## Roadmap
 
 - **v0.1.0 (Shipped):** Zero-dependency `pipesql-core` compiler & formatter, `databricks` (default) and `googlesql` dialect validation, `datafusion` / `duckdb` / `ansi` lowering, local DataFusion + Delta Lake execution, CLI (`check`, `compile`, `run`, `fmt`, `explain`, `diff`), PEP 561 Python bindings (`pipesql-rs`), pre-commit hooks, and **122/122** verified offline conformance against live Databricks fixtures, published to crates.io and PyPI via OIDC Trusted Publishing.
-- **v0.2.0 (Current):** AST dialect auto-rewriter (`pipesql check --fix`, `pipesql.rewrite()`), schema-aware DataFusion `PIVOT` lowering (direct `FROM tbl |> ... |> PIVOT (...)` without a preceding `SELECT`), multi-statement `.sql` script support (`parse_script`, `format_script`, `check_script`, `rewrite_script`), built-in stdio Language Server (`pipesql lsp` with diagnostics, formatting, hover SQL preview, and quick fixes), Python `explain()` API, and `abi3-py39` universal Python 3.9+ wheels.
+- **v0.2.0 (Shipped):** AST dialect auto-rewriter (`pipesql check --fix`, `pipesql.rewrite()`), schema-aware DataFusion `PIVOT` lowering (direct `FROM tbl |> ... |> PIVOT (...)` without a preceding `SELECT`), multi-statement `.sql` script support (`parse_script`, `format_script`, `check_script`, `rewrite_script`), built-in stdio Language Server (`pipesql lsp` with diagnostics, formatting, hover SQL preview, and quick fixes), Python `explain()` API, and `abi3-py39` universal Python 3.9+ wheels.
+- **v0.2.1 (Current):** Dialect-aware LSP completions, multi-statement LSP hover previews, Linux `aarch64` & Windows `x86_64` CI/release binaries and `cp39-abi3` wheels, Windows Delta path handling, Dependabot & `pipesql-fix` pre-commit hook, automated `CHANGELOG.md` release notes, crates.io/PyPI metadata polish, and editor setup docs.
 - **v0.3.0 (Planned):** Richer `CALL` table-valued function extensibility, dbt / SQLMesh pre-flight validation plugins, VS Code extension wrapping `pipesql lsp`, and expanded Databricks Unity Catalog metadata integration.
 
 ## Documentation & License
 
-- [COMPATIBILITY.md](COMPATIBILITY.md) — 122/122 Databricks differential verification report and dialect notes
-- [SPEC.md](SPEC.md) — Compiler pipeline, CLI exit code contract, and Python API
-- [CHANGELOG.md](CHANGELOG.md) — Release notes (Keep a Changelog format)
-- [CONTRIBUTING.md](CONTRIBUTING.md) — Architecture invariants and dev setup
-- [SECURITY.md](SECURITY.md) — Vulnerability reporting and secret scrubber guarantees
-- [LICENSE](LICENSE) — MIT License
+- [COMPATIBILITY.md](https://github.com/david-engelmann/pipesql-rs/blob/main/COMPATIBILITY.md) — 122/122 Databricks differential verification report and dialect notes
+- [SPEC.md](https://github.com/david-engelmann/pipesql-rs/blob/main/SPEC.md) — Compiler pipeline, CLI exit code contract, and Python API
+- [CHANGELOG.md](https://github.com/david-engelmann/pipesql-rs/blob/main/CHANGELOG.md) — Release notes (Keep a Changelog format)
+- [CONTRIBUTING.md](https://github.com/david-engelmann/pipesql-rs/blob/main/CONTRIBUTING.md) — Architecture invariants and dev setup
+- [SECURITY.md](https://github.com/david-engelmann/pipesql-rs/blob/main/SECURITY.md) — Vulnerability reporting and secret scrubber guarantees
+- [LICENSE](https://github.com/david-engelmann/pipesql-rs/blob/main/LICENSE) — MIT License

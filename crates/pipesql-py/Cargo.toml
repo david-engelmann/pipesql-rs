@@ -1,8 +1,9 @@
 [package]
 name = "pipesql-py"
-version = "0.2.0"
+version = "0.2.1"
 edition = "2021"
 license = "MIT"
+homepage = "https://github.com/david-engelmann/pipesql-rs#readme"
 repository = "https://github.com/david-engelmann/pipesql-rs"
 rust-version = "1.95"
 description = "PyO3 Python bindings for pipesql-rs SQL Pipe Syntax compiler and DataFusion runner"

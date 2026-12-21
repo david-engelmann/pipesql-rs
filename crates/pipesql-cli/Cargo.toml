@@ -3,10 +3,11 @@ name = "pipesql-cli"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+homepage.workspace = true
 repository.workspace = true
 rust-version.workspace = true
 readme = "../../README.md"
-documentation = "https://docs.rs/pipesql-cli"
+documentation = "https://github.com/david-engelmann/pipesql-rs/blob/main/SPEC.md"
 description = "CLI for compiling, formatting, explaining, and locally executing SQL Pipe Syntax (|>)"
 keywords = ["sql", "cli", "pipe-syntax", "datafusion", "databricks"]
 categories = ["command-line-utilities", "database"]
@@ -16,8 +17,8 @@ name = "pipesql"
 path = "src/main.rs"
 
 [dependencies]
-pipesql-core = { version = "0.2.0", path = "../pipesql-core" }
-pipesql-exec = { version = "0.2.0", path = "../pipesql-exec" }
+pipesql-core = { version = "0.2.1", path = "../pipesql-core" }
+pipesql-exec = { version = "0.2.1", path = "../pipesql-exec" }
 clap.workspace = true
 tokio.workspace = true
 miette.workspace = true

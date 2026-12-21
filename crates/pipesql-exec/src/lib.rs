@@ -358,6 +358,15 @@ async fn register_path(ctx: &SessionContext, name: &str, path: &Path) -> Result<
 
     if path.is_dir() && path.join("_delta_log").is_dir() {
         let abs = std::fs::canonicalize(path)?;
+        #[cfg(windows)]
+        let abs = {
+            let s = abs.to_string_lossy();
+            if let Some(stripped) = s.strip_prefix(r"\\?\") {
+                PathBuf::from(stripped)
+            } else {
+                abs
+            }
+        };
         let url = Url::from_directory_path(&abs).map_err(|()| {
             ExecError::InvalidTablePath(format!(
                 "cannot convert Delta directory to file URL: {}",

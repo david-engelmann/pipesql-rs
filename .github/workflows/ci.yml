@@ -17,7 +17,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: [ubuntu-latest, macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v6
@@ -72,7 +72,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: [ubuntu-latest, macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v6
@@ -112,3 +112,7 @@ jobs:
           python3 scripts/capture_databricks.py --dry-run
           python3 scripts/capture_databricks.py --verify-scrub tests/differential
           python3 scripts/capture_databricks.py --verify-scrub COMPATIBILITY.md
+          python3 scripts/capture_databricks.py --verify-scrub README.md
+          python3 scripts/capture_databricks.py --verify-scrub crates/pipesql-py/README.md
+          python3 scripts/capture_databricks.py --verify-scrub CHANGELOG.md
+          python3 scripts/capture_databricks.py --verify-scrub SPEC.md

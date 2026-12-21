@@ -11,7 +11,7 @@
 ## Install
 
 ```bash
-# Universal abi3 wheels for Linux x86_64 & macOS arm64/x86_64 (CPython 3.9+)
+# Universal cp39-abi3 wheels for Linux (x86_64/aarch64), macOS (arm64/x86_64), and Windows (x86_64) — CPython 3.9+
 pip install pipesql-rs
 ```
 

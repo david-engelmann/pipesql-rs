@@ -2,7 +2,8 @@
 
 use miette::Diagnostic;
 use pipesql_core::{
-    check_script, compile, format_script, rewrite_script, CompileOptions, Dialect, PipeDialect,
+    check_script, format_script, lower::lower_query, parse_script, rewrite_script, validate_script,
+    CompileOptions, Dialect, PipeDialect,
 };
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
@@ -36,7 +37,10 @@ pub fn run_stdio_lsp(pipe_dialect: PipeDialect) -> i32 {
                             "textDocumentSync": 1,
                             "documentFormattingProvider": true,
                             "hoverProvider": true,
-                            "codeActionProvider": true
+                            "codeActionProvider": true,
+                            "completionProvider": {
+                                "triggerCharacters": [">", " "]
+                            }
                         },
                         "serverInfo": {
                             "name": "pipesql-lsp",
@@ -166,6 +170,14 @@ pub fn run_stdio_lsp(pipe_dialect: PipeDialect) -> i32 {
                     }
                 }
             }
+            Some("textDocument/completion") => {
+                if let Some(req_id) = id {
+                    let result = completion_items(pipe_dialect);
+                    if write_response(&mut writer, req_id, result).is_err() {
+                        return 1;
+                    }
+                }
+            }
             Some("textDocument/hover") => {
                 if let Some(req_id) = id {
                     let result = msg
@@ -178,7 +190,17 @@ pub fn run_stdio_lsp(pipe_dialect: PipeDialect) -> i32 {
                                 source_dialect: pipe_dialect,
                                 pretty: true,
                             };
-                            let md = match compile(text, &opts) {
+                            let compiled_res = parse_script(text)
+                                .map_err(pipesql_core::CompileError::from)
+                                .and_then(|queries| {
+                                    validate_script(&queries, text, pipe_dialect)?;
+                                    let mut parts = Vec::with_capacity(queries.len());
+                                    for q in &queries {
+                                        parts.push(lower_query(q, &opts)?);
+                                    }
+                                    Ok(parts.join(";\n\n"))
+                                });
+                            let md = match compiled_res {
                                 Ok(compiled) => format!(
                                     "**Compiled SQL (`datafusion` / `{}`):**\n```sql\n{compiled}\n```",
                                     pipe_dialect.as_str()
@@ -216,6 +238,125 @@ pub fn run_stdio_lsp(pipe_dialect: PipeDialect) -> i32 {
             None => {}
         }
     }
+}
+
+fn completion_items(pipe_dialect: PipeDialect) -> Value {
+    let mut ops: Vec<(&str, &str, &str)> = vec![
+        (
+            "WHERE",
+            "Filter rows",
+            "Keep only rows matching `<predicate>`.",
+        ),
+        (
+            "SELECT",
+            "Project columns",
+            "Select expressions or `DISTINCT` columns.",
+        ),
+        (
+            "EXTEND",
+            "Append columns",
+            "Append computed or window columns without dropping existing ones.",
+        ),
+        (
+            "SET",
+            "Replace columns",
+            "Update existing columns in place (`col = expr`).",
+        ),
+        (
+            "DROP",
+            "Remove columns",
+            "Exclude one or more columns from the stream.",
+        ),
+        (
+            "AS",
+            "Alias table",
+            "Assign a table alias visible to downstream pipe stages.",
+        ),
+        (
+            "AGGREGATE",
+            "Aggregate rows",
+            "Compute aggregate expressions with optional `GROUP BY`.",
+        ),
+        (
+            "ORDER BY",
+            "Sort rows",
+            "Sort rows with optional `ASC`/`DESC` and `NULLS FIRST`/`LAST`.",
+        ),
+        ("LIMIT", "Limit rows", "Return at most `N` rows."),
+        ("OFFSET", "Skip rows", "Skip the first `N` rows."),
+        (
+            "JOIN",
+            "Inner join",
+            "Join with another table or piped subquery.",
+        ),
+        (
+            "LEFT JOIN",
+            "Left outer join",
+            "Left outer join with another table or piped subquery.",
+        ),
+        (
+            "UNION ALL",
+            "Append branch",
+            "Concatenate rows from another query branch (duplicates kept).",
+        ),
+        (
+            "INTERSECT",
+            "Intersect branch",
+            "Keep rows common to both query branches.",
+        ),
+        (
+            "EXCEPT",
+            "Subtract branch",
+            "Keep rows absent from the right query branch.",
+        ),
+        (
+            "PIVOT",
+            "Pivot rows to columns",
+            "Rotate row values into columns via an aggregate.",
+        ),
+        (
+            "UNPIVOT",
+            "Unpivot columns to rows",
+            "Rotate columns into key/value rows.",
+        ),
+        (
+            "TABLESAMPLE",
+            "Sample rows",
+            "Sample a percentage or count of rows.",
+        ),
+        ("CALL", "Call TVF", "Invoke a table-valued function."),
+    ];
+    if pipe_dialect == PipeDialect::GoogleSql {
+        ops.extend([
+            (
+                "DISTINCT",
+                "Deduplicate rows (GoogleSQL)",
+                "Deduplicate all columns; use `SELECT DISTINCT *` on Databricks.",
+            ),
+            (
+                "RENAME",
+                "Rename columns (GoogleSQL)",
+                "Rename columns in place; use `EXTEND ... |> DROP ...` on Databricks.",
+            ),
+            (
+                "WINDOW",
+                "Window functions (GoogleSQL)",
+                "Compute window columns; use `EXTEND` on Databricks.",
+            ),
+        ]);
+    }
+    let items: Vec<Value> = ops
+        .into_iter()
+        .map(|(label, detail, doc)| {
+            json!({
+                "label": label,
+                "kind": 14,
+                "detail": detail,
+                "documentation": doc
+            })
+        })
+        .collect();
+    Value::Array(items)
 }
 
 fn publish_diagnostics<W: Write>(

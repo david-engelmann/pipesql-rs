@@ -3166,7 +3166,7 @@ checksum = "f120c8d5021b34abd2f2ffd7ee96687cbcd6c54a3e68d86b6169f4a5cd480ffe"
 
 [[package]]
 name = "pipesql-core"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "miette",
  "serde",
@@ -3175,7 +3175,7 @@ dependencies = [
 
 [[package]]
 name = "pipesql-exec"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "datafusion",
  "deltalake",
@@ -3190,7 +3190,7 @@ dependencies = [
 
 [[package]]
 name = "pipesql-py"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "pipesql-core",
  "pipesql-exec",

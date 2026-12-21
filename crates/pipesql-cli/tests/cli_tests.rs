@@ -525,6 +525,38 @@ fn cli_lsp_stdio_roundtrip() {
         .write_all(&frame_lsp(&json!({
             "jsonrpc": "2.0",
             "id": 5,
+            "method": "textDocument/completion",
+            "params": {
+                "textDocument": { "uri": uri },
+                "position": { "line": 0, "character": 5 }
+            }
+        })))
+        .expect("write completion");
+    stdin
+        .write_all(&frame_lsp(&json!({
+            "jsonrpc": "2.0",
+            "method": "textDocument/didChange",
+            "params": {
+                "textDocument": { "uri": uri, "version": 3 },
+                "contentChanges": [{ "text": "FROM events |> WHERE status = 'DENY'; FROM events |> LIMIT 2" }]
+            }
+        })))
+        .expect("write didChange multi");
+    stdin
+        .write_all(&frame_lsp(&json!({
+            "jsonrpc": "2.0",
+            "id": 6,
+            "method": "textDocument/hover",
+            "params": {
+                "textDocument": { "uri": uri },
+                "position": { "line": 0, "character": 5 }
+            }
+        })))
+        .expect("write multi hover");
+    stdin
+        .write_all(&frame_lsp(&json!({
+            "jsonrpc": "2.0",
+            "id": 7,
             "method": "shutdown"
         })))
         .expect("write shutdown");
@@ -548,6 +580,13 @@ fn cli_lsp_stdio_roundtrip() {
         true
     );
     assert_eq!(init_resp["result"]["capabilities"]["hoverProvider"], true);
+    assert!(
+        init_resp["result"]["capabilities"]["completionProvider"]["triggerCharacters"]
+            .as_array()
+            .expect("triggerCharacters")
+            .iter()
+            .any(|v| v == ">")
+    );
 
     let diag_notif = read_lsp_frame(&mut stdout);
     assert_eq!(diag_notif["method"], "textDocument/publishDiagnostics");
@@ -601,8 +640,39 @@ fn cli_lsp_stdio_roundtrip() {
     assert!(hover_md.contains("Compiled SQL"));
     assert!(hover_md.contains("SELECT * FROM __pipe_0 AS events WHERE status = 'DENY'"));
 
+    let comp_resp = read_lsp_frame(&mut stdout);
+    assert_eq!(comp_resp["id"], 5);
+    let labels: Vec<&str> = comp_resp["result"]
+        .as_array()
+        .expect("completions")
+        .iter()
+        .filter_map(|item| item["label"].as_str())
+        .collect();
+    assert!(labels.contains(&"WHERE"));
+    assert!(labels.contains(&"EXTEND"));
+    assert!(labels.contains(&"PIVOT"));
+    assert!(!labels.contains(&"RENAME"));
+
+    let multi_diag = read_lsp_frame(&mut stdout);
+    assert_eq!(multi_diag["method"], "textDocument/publishDiagnostics");
+    assert_eq!(
+        multi_diag["params"]["diagnostics"]
+            .as_array()
+            .expect("empty multi diags")
+            .len(),
+        0
+    );
+
+    let multi_hover = read_lsp_frame(&mut stdout);
+    assert_eq!(multi_hover["id"], 6);
+    let multi_md = multi_hover["result"]["contents"]["value"]
+        .as_str()
+        .expect("multi hover md");
+    assert!(multi_md.contains("WHERE status = 'DENY'"));
+    assert!(multi_md.contains("LIMIT 2"));
+
     let shutdown_resp = read_lsp_frame(&mut stdout);
-    assert_eq!(shutdown_resp["id"], 5);
+    assert_eq!(shutdown_resp["id"], 7);
     assert!(shutdown_resp["result"].is_null());
 
     let status = child.wait().expect("wait lsp");

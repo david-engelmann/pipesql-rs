@@ -4,7 +4,7 @@ build-backend = "maturin"
 
 [project]
 name = "pipesql-rs"
-version = "0.2.0"
+version = "0.2.1"
 description = "Native Rust compiler and DataFusion query runner for Databricks SQL and GoogleSQL Pipe Syntax (|>)"
 readme = "README.md"
 requires-python = ">=3.9"
@@ -14,13 +14,24 @@ classifiers = [
     "Development Status :: 4 - Beta",
     "Intended Audience :: Developers",
     "License :: OSI Approved :: MIT License",
+    "Operating System :: MacOS",
+    "Operating System :: Microsoft :: Windows",
+    "Operating System :: POSIX :: Linux",
     "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: Implementation :: CPython",
     "Programming Language :: Rust",
     "Topic :: Database",
+    "Typing :: Typed",
 ]
 
 [project.urls]
 Homepage = "https://github.com/david-engelmann/pipesql-rs"
+Documentation = "https://github.com/david-engelmann/pipesql-rs#quickstart-python"
 Repository = "https://github.com/david-engelmann/pipesql-rs"
 Changelog = "https://github.com/david-engelmann/pipesql-rs/blob/main/CHANGELOG.md"
 Issues = "https://github.com/david-engelmann/pipesql-rs/issues"

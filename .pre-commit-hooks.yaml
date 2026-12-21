@@ -4,6 +4,12 @@
   entry: pipesql check --dialect databricks
   language: system
   files: \.sql$
+- id: pipesql-fix
+  name: Fix Pipe SQL (Databricks dialect)
+  description: Auto-rewrite GoogleSQL-only pipe operators to Databricks-compatible Pipe SQL
+  entry: pipesql check --dialect databricks --fix
+  language: system
+  files: \.sql$
 - id: pipesql-fmt
   name: Format Pipe SQL
   description: Check deterministic Pipe SQL formatting

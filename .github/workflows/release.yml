@@ -17,10 +17,14 @@ jobs:
         include:
           - os: ubuntu-latest
             target: x86_64-unknown-linux-gnu
+          - os: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-gnu
           - os: macos-latest
             target: aarch64-apple-darwin
           - os: macos-latest
             target: x86_64-apple-darwin
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v6
@@ -30,7 +34,8 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: Build pipesql CLI
         run: cargo build --release -p pipesql-cli --target ${{ matrix.target }}
-      - name: Package release archive
+      - name: Package release archive (Unix)
+        if: runner.os != 'Windows'
         shell: bash
         run: |
           mkdir -p dist staging
@@ -38,6 +43,17 @@ jobs:
           cp LICENSE README.md COMPATIBILITY.md staging/
           tar -C staging -czf "dist/pipesql-${GITHUB_REF_NAME}-${{ matrix.target }}.tar.gz" .
           shasum -a 256 "dist/pipesql-${GITHUB_REF_NAME}-${{ matrix.target }}.tar.gz" > "dist/pipesql-${GITHUB_REF_NAME}-${{ matrix.target }}.tar.gz.sha256"
+      - name: Package release archive (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist, staging | Out-Null
+          Copy-Item "target/${{ matrix.target }}/release/pipesql.exe" staging/
+          Copy-Item LICENSE, README.md, COMPATIBILITY.md staging/
+          $archive = "dist/pipesql-$env:GITHUB_REF_NAME-${{ matrix.target }}.zip"
+          Compress-Archive -Path staging/* -DestinationPath $archive -Force
+          $hash = (Get-FileHash -Path $archive -Algorithm SHA256).Hash.ToLower()
+          "$hash  $archive" | Out-File -FilePath "$archive.sha256" -Encoding ascii
       - uses: actions/upload-artifact@v4
         with:
           name: cli-${{ matrix.target }}
@@ -55,6 +71,12 @@ jobs:
             rust_target: x86_64-unknown-linux-gnu
             manylinux: auto
             extra_args: --interpreter python3.12
+          - os: ubuntu-24.04-arm
+            arch: aarch64
+            target: aarch64
+            rust_target: aarch64-unknown-linux-gnu
+            manylinux: auto
+            extra_args: --interpreter python3.12
           - os: macos-latest
             arch: arm64
             target: aarch64
@@ -67,6 +89,12 @@ jobs:
             rust_target: x86_64-apple-darwin
             manylinux: ""
             extra_args: ""
+          - os: windows-latest
+            arch: x86_64
+            target: x64
+            rust_target: x86_64-pc-windows-msvc
+            manylinux: ""
+            extra_args: --interpreter python3.12
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v6
@@ -98,13 +126,36 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v6
       - uses: actions/download-artifact@v4
         with:
           path: artifacts
           merge-multiple: true
+      - name: Extract release notes from CHANGELOG.md
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import os, re
+          tag = os.environ["GITHUB_REF_NAME"]
+          ver = tag.lstrip("v")
+          text = open("CHANGELOG.md", encoding="utf-8").read()
+          pat = rf"(?ms)^## \[{re.escape(ver)}\][^\n]*\n(.*?)(?=^## \[|\Z)"
+          m = re.search(pat, text)
+          body = m.group(1).strip() if m else f"Release {tag}."
+          notes = (
+              f"## What's New in `{tag}`\n\n{body}\n\n"
+              "## Install\n\n```bash\n"
+              "cargo install pipesql-cli\n"
+              "pip install pipesql-rs\n"
+              "```\n\n"
+              "> Not affiliated with or endorsed by Databricks.\n"
+          )
+          open("release_notes.md", "w", encoding="utf-8").write(notes)
+          PY
       - uses: softprops/action-gh-release@v2
         with:
           files: artifacts/*
+          body_path: release_notes.md
           generate_release_notes: true
 
   publish-pypi:

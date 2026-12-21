@@ -36,7 +36,7 @@ cargo install pipesql-cli
 pip install pipesql-rs
 
 # Or download prebuilt CLI archives (Linux x86_64/aarch64, macOS arm64/x86_64, Windows x86_64) from GitHub Releases:
-# https://github.com/david-engelmann/pipesql-rs/releases/tag/v0.2.1
+# https://github.com/david-engelmann/pipesql-rs/releases/tag/v0.2.2
 
 # Or build from source inside a cloned repository
 cargo install --path crates/pipesql-cli
@@ -222,7 +222,7 @@ Use [`.pre-commit-hooks.yaml`](https://github.com/david-engelmann/pipesql-rs/blo
 ```yaml
 repos:
   - repo: https://github.com/david-engelmann/pipesql-rs
-    rev: v0.2.1
+    rev: v0.2.2
     hooks:
       - id: pipesql-check
       - id: pipesql-fix   # optional: auto-rewrite GoogleSQL-only operators
@@ -296,7 +296,8 @@ See [DATABRICKS_CAPTURE.md](https://github.com/david-engelmann/pipesql-rs/blob/m
 
 - **v0.1.0 (Shipped):** Zero-dependency `pipesql-core` compiler & formatter, `databricks` (default) and `googlesql` dialect validation, `datafusion` / `duckdb` / `ansi` lowering, local DataFusion + Delta Lake execution, CLI (`check`, `compile`, `run`, `fmt`, `explain`, `diff`), PEP 561 Python bindings (`pipesql-rs`), pre-commit hooks, and **122/122** verified offline conformance against live Databricks fixtures, published to crates.io and PyPI via OIDC Trusted Publishing.
 - **v0.2.0 (Shipped):** AST dialect auto-rewriter (`pipesql check --fix`, `pipesql.rewrite()`), schema-aware DataFusion `PIVOT` lowering (direct `FROM tbl |> ... |> PIVOT (...)` without a preceding `SELECT`), multi-statement `.sql` script support (`parse_script`, `format_script`, `check_script`, `rewrite_script`), built-in stdio Language Server (`pipesql lsp` with diagnostics, formatting, hover SQL preview, and quick fixes), Python `explain()` API, and `abi3-py39` universal Python 3.9+ wheels.
-- **v0.2.1 (Current):** Dialect-aware LSP completions, multi-statement LSP hover previews, Linux `aarch64` & Windows `x86_64` CI/release binaries and `cp39-abi3` wheels, Windows Delta path handling, Dependabot & `pipesql-fix` pre-commit hook, automated `CHANGELOG.md` release notes, crates.io/PyPI metadata polish, and editor setup docs.
+- **v0.2.1 (Shipped):** Dialect-aware LSP completions, multi-statement LSP hover previews, Linux `aarch64` & Windows `x86_64` CI/release binaries and `cp39-abi3` wheels, Windows Delta path handling, Dependabot & `pipesql-fix` pre-commit hook, automated `CHANGELOG.md` release notes, crates.io/PyPI metadata polish, and editor setup docs.
+- **v0.2.2 (Current):** Upgraded `pyo3` to `0.30.1` (`0` open Dependabot security alerts), updated `tokio` to `1.55.0`, upgraded GitHub Actions workflows, and pinned MSRV in Dependabot.
 - **v0.3.0 (Planned):** Richer `CALL` table-valued function extensibility, dbt / SQLMesh pre-flight validation plugins, VS Code extension wrapping `pipesql lsp`, and expanded Databricks Unity Catalog metadata integration.
 
 ## Documentation & License

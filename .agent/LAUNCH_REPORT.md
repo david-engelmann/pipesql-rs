@@ -1,6 +1,6 @@
-# Launch Readiness Report — `pipesql-rs` 0.2.1
+# Launch Readiness Report — `pipesql-rs` 0.2.2
 
-**Final Verdict:** **Ready** (all `v0.1.0`, `v0.2.0`, and `v0.2.1` capabilities verified offline; cross-platform CI/release matrix covers Linux `x86_64`/`aarch64`, macOS `arm64`/`x86_64`, and Windows `x86_64` with tokenless OIDC Trusted Publishing)
+**Final Verdict:** **Ready** (all `v0.1.0`–`v0.2.2` capabilities verified offline; `pyo3 0.30.1` resolves all 3 Dependabot security alerts; CodeQL Default setup enabled across Actions, Python, and Rust)
 
 ## 1. Version Comparison
 
@@ -48,6 +48,13 @@
 - `python3 scripts/capture_databricks.py --dry-run` & `--verify-scrub` -> **PASS** (`0` leaks across `tests/differential`, `README.md`, `crates/pipesql-py/README.md`, `CHANGELOG.md`, `SPEC.md`, `COMPATIBILITY.md`, `.agent/LAUNCH_REPORT.md`)
 - Non-test panic-path audit -> **PASS** (`0` hits)
 
-## 4. Product Decisions (**DECISION**)
+## 4. 0.2.2 Security & Dependency Polish
+
+- Upgraded `pyo3` from `0.23.5` to `0.30.1` (`crates/pipesql-py/Cargo.toml`, migrated `py.allow_threads` -> `py.detach` in `crates/pipesql-py/src/lib.rs`), resolving all 3 Dependabot security alerts (`GHSA-36hh-v3qg-5jq4`, `GHSA-chgr-c6px-7xpp`, `GHSA-pph8-gcv7-4qj5`).
+- Updated `tokio` to `1.55.0` across workspace and `crates/pipesql-py`.
+- Upgraded GitHub Actions (`checkout@v7`, `setup-python@v7`, `upload-artifact@v7`, `download-artifact@v8`) and pinned `dtolnay/rust-toolchain` in `.github/dependabot.yml`.
+- Verified `maturin build` (`cp39-abi3`) + `pytest` (`10 passed in 2.95s`), `cargo test --workspace` + `--doc` (`92` passed), `cargo deny` (`5` targets), `actionlint` (`0` issues), and `cargo package --workspace` (`0` warnings).
+
+## 5. Product Decisions (**DECISION**)
 
 - **Default source pipe dialect (`databricks` vs `googlesql`):** Both implemented; default remains **`databricks`** so incompatibilities fail fast and can be auto-fixed via `pipesql check --fix`, `pipesql.rewrite()`, or LSP quick fixes.

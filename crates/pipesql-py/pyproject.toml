@@ -4,7 +4,7 @@ build-backend = "maturin"
 
 [project]
 name = "pipesql-rs"
-version = "0.2.1"
+version = "0.2.2"
 description = "Native Rust compiler and DataFusion query runner for Databricks SQL and GoogleSQL Pipe Syntax (|>)"
 readme = "README.md"
 requires-python = ">=3.9"

@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-12-21
+
+### Security
+- **Upgraded `pyo3` from `0.23.5` to `0.30.1` (`crates/pipesql-py`):**
+  - Migrated `py.allow_threads` calls to `py.detach`, resolving all 3 Dependabot security alerts (`GHSA-36hh-v3qg-5jq4`, `GHSA-chgr-c6px-7xpp`, `GHSA-pph8-gcv7-4qj5`).
+
+### Changed
+- **Dependency & CI Updates:**
+  - Updated `tokio` to `1.55.0` across the Rust workspace and `crates/pipesql-py`.
+  - Upgraded GitHub Actions workflows to `actions/checkout@v7`, `actions/setup-python@v7`, `actions/upload-artifact@v7`, and `actions/download-artifact@v8`.
+  - Configured Dependabot to ignore `dtolnay/rust-toolchain` so the MSRV `1.95.0` job stays pinned.
+
 ## [0.2.1] - 2026-12-21
 
 ### Added

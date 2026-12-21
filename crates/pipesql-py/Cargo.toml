@@ -1,6 +1,6 @@
 [package]
 name = "pipesql-py"
-version = "0.2.1"
+version = "0.2.2"
 edition = "2021"
 license = "MIT"
 homepage = "https://github.com/david-engelmann/pipesql-rs#readme"
@@ -15,6 +15,6 @@ crate-type = ["cdylib"]
 [dependencies]
 pipesql-core = { path = "../pipesql-core" }
 pipesql-exec = { path = "../pipesql-exec" }
-pyo3 = { version = "0.23", features = ["extension-module", "abi3-py39"] }
+pyo3 = { version = "0.30", features = ["extension-module", "abi3-py39"] }
 serde_json = "1"
 tokio = { version = "1", features = ["rt-multi-thread"] }

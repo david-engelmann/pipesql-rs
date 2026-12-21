@@ -15,3 +15,6 @@ updates:
     schedule:
       interval: "weekly"
     open-pull-requests-limit: 5
+    ignore:
+      # Intentional MSRV toolchain pin matching Cargo.toml `rust-version`.
+      - dependency-name: "dtolnay/rust-toolchain"

@@ -86,7 +86,7 @@ fn explain(
     let source = parse_pipe_dialect(dialect)?;
     let sql_owned = sql.to_string();
     let table_map = tables.unwrap_or_default();
-    let result = py.allow_threads(move || -> Result<pipesql_exec::ExplainResult, String> {
+    let result = py.detach(move || -> Result<pipesql_exec::ExplainResult, String> {
         let rt = tokio::runtime::Runtime::new().map_err(|e| e.to_string())?;
         rt.block_on(async move {
             let mut engine = LocalEngine::new();
@@ -122,7 +122,7 @@ fn run(
 ) -> PyResult<Py<PyAny>> {
     let source = parse_pipe_dialect(dialect)?;
     let sql_owned = sql.to_string();
-    let result = py.allow_threads(move || -> Result<pipesql_exec::QueryResult, String> {
+    let result = py.detach(move || -> Result<pipesql_exec::QueryResult, String> {
         let rt = tokio::runtime::Runtime::new().map_err(|e| e.to_string())?;
         rt.block_on(async move {
             let mut engine = LocalEngine::new();

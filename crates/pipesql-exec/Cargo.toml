@@ -19,7 +19,7 @@ miette.workspace = true
 tokio.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-datafusion = "55"
+datafusion = "56"
 deltalake = { version = "1.1", features = ["datafusion"] }
 url = "2"
 

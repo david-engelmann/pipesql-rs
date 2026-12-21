@@ -225,12 +225,23 @@ fn write_parquet(path: &Path, batch: &RecordBatch) {
     writer.close().expect("close writer");
 }
 
+fn strip_windows_verbatim(path: PathBuf) -> PathBuf {
+    #[cfg(windows)]
+    {
+        let s = path.to_string_lossy();
+        if let Some(stripped) = s.strip_prefix(r"\\?\") {
+            return PathBuf::from(stripped);
+        }
+    }
+    path
+}
+
 async fn write_events_delta(dir: &Path) {
     if dir.exists() {
         std::fs::remove_dir_all(dir).expect("clean delta dir");
     }
     std::fs::create_dir_all(dir).expect("create delta dir");
-    let abs = std::fs::canonicalize(dir).expect("canonicalize delta dir");
+    let abs = strip_windows_verbatim(std::fs::canonicalize(dir).expect("canonicalize delta dir"));
     let url = url::Url::from_directory_path(&abs).expect("delta dir url");
 
     let columns = vec![
@@ -827,8 +838,10 @@ async fn exec_diff_supports_suite_meta_sql_dir_strict_columns_and_markdown() {
     )
     .expect("write err sql");
 
-    let agents_abs = std::fs::canonicalize(fixture_data_dir().join("agents.parquet"))
-        .expect("canonicalize agents");
+    let agents_abs = strip_windows_verbatim(
+        std::fs::canonicalize(fixture_data_dir().join("agents.parquet"))
+            .expect("canonicalize agents"),
+    );
     std::fs::write(
         out_dir.join("suite.meta.json"),
         serde_json::to_string_pretty(&json!({

@@ -348,6 +348,17 @@ impl LocalEngine {
     }
 }
 
+fn strip_windows_verbatim(path: PathBuf) -> PathBuf {
+    #[cfg(windows)]
+    {
+        let s = path.to_string_lossy();
+        if let Some(stripped) = s.strip_prefix(r"\\?\") {
+            return PathBuf::from(stripped);
+        }
+    }
+    path
+}
+
 async fn register_path(ctx: &SessionContext, name: &str, path: &Path) -> Result<(), ExecError> {
     if !path.exists() {
         return Err(ExecError::InvalidTablePath(format!(
@@ -357,16 +368,7 @@ async fn register_path(ctx: &SessionContext, name: &str, path: &Path) -> Result<
     }
 
     if path.is_dir() && path.join("_delta_log").is_dir() {
-        let abs = std::fs::canonicalize(path)?;
-        #[cfg(windows)]
-        let abs = {
-            let s = abs.to_string_lossy();
-            if let Some(stripped) = s.strip_prefix(r"\\?\") {
-                PathBuf::from(stripped)
-            } else {
-                abs
-            }
-        };
+        let abs = strip_windows_verbatim(std::fs::canonicalize(path)?);
         let url = Url::from_directory_path(&abs).map_err(|()| {
             ExecError::InvalidTablePath(format!(
                 "cannot convert Delta directory to file URL: {}",
@@ -385,7 +387,8 @@ async fn register_path(ctx: &SessionContext, name: &str, path: &Path) -> Result<
         return Ok(());
     }
 
-    let path_str = path
+    let clean_path = strip_windows_verbatim(path.to_path_buf());
+    let path_str = clean_path
         .to_str()
         .ok_or_else(|| ExecError::InvalidTablePath(format!("non-UTF8 path: {}", path.display())))?;
 

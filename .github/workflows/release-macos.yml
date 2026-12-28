@@ -1,0 +1,126 @@
+name: Release (macOS Binaries & Wheels, Advisory)
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to build and attach (e.g. v0.2.2)"
+        required: true
+        type: string
+      publish_pypi:
+        description: "Also upload built macOS wheels to PyPI via Trusted Publishing"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  build-cli-macos:
+    name: Build CLI (${{ matrix.target }})
+    runs-on: macos-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [aarch64-apple-darwin, x86_64-apple-darwin]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag }}
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+      - name: Build pipesql CLI
+        run: cargo build --release -p pipesql-cli --target ${{ matrix.target }}
+      - name: Package release archive
+        env:
+          TAG: ${{ inputs.tag }}
+        shell: bash
+        run: |
+          mkdir -p dist staging
+          cp "target/${{ matrix.target }}/release/pipesql" staging/
+          cp LICENSE README.md COMPATIBILITY.md staging/
+          tar -C staging -czf "dist/pipesql-${TAG}-${{ matrix.target }}.tar.gz" .
+          shasum -a 256 "dist/pipesql-${TAG}-${{ matrix.target }}.tar.gz" > "dist/pipesql-${TAG}-${{ matrix.target }}.tar.gz.sha256"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: cli-macos-${{ matrix.target }}
+          path: dist/*
+
+  build-python-macos:
+    name: Build Python Wheels (macos-latest / ${{ matrix.arch }})
+    runs-on: macos-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: arm64
+            target: aarch64
+            rust_target: aarch64-apple-darwin
+          - arch: x86_64
+            target: x86_64
+            rust_target: x86_64-apple-darwin
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag }}
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.rust_target }}
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: crates/pipesql-py -> target
+      - name: Build Python wheel
+        uses: PyO3/maturin-action@v1
+        with:
+          command: build
+          target: ${{ matrix.target }}
+          args: --release --manifest-path crates/pipesql-py/Cargo.toml --out dist
+      - uses: actions/upload-artifact@v7
+        with:
+          name: wheels-macos-${{ matrix.arch }}
+          path: dist/*
+
+  attach-release:
+    name: Attach macOS Artifacts to GitHub Release
+    needs: [build-cli-macos, build-python-macos]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: artifacts
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ inputs.tag }}
+          files: artifacts/*
+
+  publish-pypi-macos:
+    name: Publish macOS Wheels to PyPI (Optional)
+    if: ${{ inputs.publish_pypi }}
+    needs: [build-python-macos]
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/p/pipesql-rs
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: wheels-macos-*
+          path: dist
+          merge-multiple: true
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: dist/
+          skip-existing: true

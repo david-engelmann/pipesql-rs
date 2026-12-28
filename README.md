@@ -1,10 +1,25 @@
-# pipesql-rs
+<p align="center">
+  <a href="https://pipesql.localhouse.dev">
+    <img src="https://raw.githubusercontent.com/david-engelmann/pipesql-rs/main/docs/images/hero-banner.png" alt="pipesql-rs — Databricks & GoogleSQL Pipe Syntax (|>) Compiler in Rust" width="100%" />
+  </a>
+</p>
 
-[![CI](https://github.com/david-engelmann/pipesql-rs/actions/workflows/ci.yml/badge.svg)](https://github.com/david-engelmann/pipesql-rs/actions/workflows/ci.yml)
-[![crates.io](https://img.shields.io/crates/v/pipesql-cli.svg)](https://crates.io/crates/pipesql-cli)
-[![PyPI](https://img.shields.io/pypi/v/pipesql-rs.svg)](https://pypi.org/project/pipesql-rs/)
-[![docs.rs](https://docs.rs/pipesql-core/badge.svg)](https://docs.rs/pipesql-core)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/david-engelmann/pipesql-rs/blob/main/LICENSE)
+<p align="center">
+  <a href="https://pipesql.localhouse.dev"><img src="https://img.shields.io/badge/Live%20WASM%20Playground-pipesql.localhouse.dev-10b981?style=flat-square" alt="Live WASM Playground" /></a>
+  <a href="https://github.com/david-engelmann/pipesql-rs/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/david-engelmann/pipesql-rs/ci.yml?branch=main&style=flat-square&label=CI" alt="CI" /></a>
+  <a href="https://crates.io/crates/pipesql-cli"><img src="https://img.shields.io/crates/v/pipesql-cli?style=flat-square&color=f97316" alt="crates.io" /></a>
+  <a href="https://pypi.org/project/pipesql-rs/"><img src="https://img.shields.io/pypi/v/pipesql-rs?style=flat-square&color=0ea5e9" alt="PyPI" /></a>
+  <a href="https://docs.rs/pipesql-core"><img src="https://img.shields.io/docsrs/pipesql-core?style=flat-square" alt="docs.rs" /></a>
+  <a href="https://github.com/david-engelmann/pipesql-rs/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-3b82f6?style=flat-square" alt="License: MIT" /></a>
+</p>
+
+<p align="center">
+  <a href="https://pipesql.localhouse.dev"><strong>Live WASM Playground</strong></a> &nbsp;&middot;&nbsp;
+  <a href="#install">Quickstart</a> &nbsp;&middot;&nbsp;
+  <a href="#architecture">Architecture</a> &nbsp;&middot;&nbsp;
+  <a href="https://github.com/david-engelmann/pipesql-rs/blob/main/COMPATIBILITY.md">Compatibility</a> &nbsp;&middot;&nbsp;
+  <a href="https://localhouse.dev"><strong>localhouse.dev</strong></a>
+</p>
 
 `pipesql-rs` is a native Rust compiler, dialect validator, deterministic formatter, Apache DataFusion local query runner, CLI, and Python (`PyO3`) library for Databricks SQL and GoogleSQL Pipe Syntax (`|>`). Built for data engineers and platform teams adopting pipe SQL, it catches syntax and Databricks dialect incompatibilities locally in CI or pre-commit hooks, lowers pipe queries to standard SQL (`datafusion`, `duckdb`, or `ansi`), and executes queries locally against Parquet, CSV, JSON, and Delta Lake tables—proven **122/122** compatible against live scrubbed Databricks SQL Warehouse fixtures.
 
@@ -29,7 +44,10 @@ Pipe SQL Source
 ## Install
 
 ```bash
-# Install the `pipesql` CLI from crates.io (Rust >= 1.95)
+# Fast SHA-256 verified prebuilt binary (Linux x86_64/aarch64, macOS arm64/x86_64)
+curl -fsSL https://get.localhouse.dev/pipesql | sh
+
+# Or install the `pipesql` CLI from crates.io (Rust >= 1.95)
 cargo install pipesql-cli
 
 # Or install Python bindings from PyPI (Linux x86_64/aarch64, macOS arm64/x86_64, Windows x86_64 — abi3 CPython 3.9+ wheels)
@@ -299,6 +317,15 @@ See [DATABRICKS_CAPTURE.md](https://github.com/david-engelmann/pipesql-rs/blob/m
 - **v0.2.1 (Shipped):** Dialect-aware LSP completions, multi-statement LSP hover previews, Linux `aarch64` & Windows `x86_64` CI/release binaries and `cp39-abi3` wheels, Windows Delta path handling, Dependabot & `pipesql-fix` pre-commit hook, automated `CHANGELOG.md` release notes, crates.io/PyPI metadata polish, and editor setup docs.
 - **v0.2.2 (Current):** Upgraded `pyo3` to `0.30.1` (`0` open Dependabot security alerts), updated `tokio` to `1.55.0`, upgraded GitHub Actions workflows, and pinned MSRV in Dependabot.
 - **v0.3.0 (Planned):** Richer `CALL` table-valued function extensibility, dbt / SQLMesh pre-flight validation plugins, VS Code extension wrapping `pipesql lsp`, and expanded Databricks Unity Catalog metadata integration.
+
+## Part of [localhouse.dev](https://localhouse.dev)
+
+*LocalStack for the Modern Lakehouse* — offline-first Rust tools for testing Databricks, Delta Lake, and Iceberg workloads in CI with zero cloud credentials:
+
+- [`zerobus-local`](https://zerobus.localhouse.dev) ([GitHub](https://github.com/david-engelmann/zerobus-local)) — Wire-compatible Databricks Zerobus Ingest daemon landing ACID Delta Lake tables.
+- [`opensharing-rs`](https://opensharing.localhouse.dev) ([GitHub](https://github.com/david-engelmann/opensharing-rs)) — Native Rust OpenSharing v2 &amp; Delta Sharing server, async Arrow client, and CLI.
+- [`icegauge`](https://icegauge.localhouse.dev) ([GitHub](https://github.com/david-engelmann/icegauge)) — Multi-engine Apache Iceberg REST conformance suite and token-scrubbing VCR replay proxy.
+- [`lakewatch-local`](https://lakewatch.localhouse.dev) ([GitHub](https://github.com/david-engelmann/lakewatch-local)) — Offline Detection-as-Code runtime, Sigma compiler, and MITRE ATT&amp;CK/ATLAS analyzer.
 
 ## Documentation & License
 

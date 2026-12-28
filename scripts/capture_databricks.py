@@ -144,7 +144,7 @@ SEED_TABLES: dict[str, tuple[str, list[str]]] = {
     ),
 }
 
-SECRET_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
+REDACTION_RULES: list[tuple[str, re.Pattern[str]]] = [
     ("Databricks PAT token (dapi...)", re.compile(r"\bdapi[0-9a-fA-F]{16,}\b")),
     ("Databricks OAuth/JWT token", re.compile(r"\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9._-]{10,}\.[A-Za-z0-9._-]{10,}\b")),
     ("AWS/R2 access key ID", re.compile(r"\b(?:AKIA|ASIA|ABIA|ACCA)[0-9A-Z]{16}\b")),
@@ -272,7 +272,7 @@ def scan_directory_for_leaks(target_path: Path) -> list[str]:
             text = path.read_text(encoding="utf-8")
         except UnicodeDecodeError:
             continue
-        for label, pattern in SECRET_PATTERNS:
+        for label, pattern in REDACTION_RULES:
             if pattern.search(text):
                 findings.append(f"{path}: matched {label}")
     return findings
@@ -440,7 +440,7 @@ def run_dry_run(corpus_dir: Path, catalog: str | None, schema: str, only_spec: s
         scrubbed_text = json.dumps(
             scrub_statement_response(payload, ["abc12345def67890", "01ef0000-0000-0000-0000-000000000001"])
         )
-        for label, pattern in SECRET_PATTERNS:
+        for label, pattern in REDACTION_RULES:
             if pattern.search(scrubbed_text):
                 print(f"error: scrubber self-test leaked {label}", file=sys.stderr)
                 return 1
